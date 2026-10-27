@@ -1,0 +1,85 @@
+package com.exam.aiquiz.entity;
+
+import com.exam.aiquiz.enums.AttemptStatus;
+import jakarta.persistence.*;
+import lombok.*;
+
+import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.List;
+
+@Entity
+@Table(name = "exam_attempts", indexes = {
+    @Index(name = "idx_attempt_exam", columnList = "exam_id"),
+    @Index(name = "idx_attempt_student", columnList = "student_id"),
+    @Index(name = "idx_attempt_status", columnList = "status")
+})
+@Getter
+@Setter
+@NoArgsConstructor
+@AllArgsConstructor
+@Builder
+@ToString(exclude = {"exam", "student", "answers"})
+public class ExamAttempt {
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "exam_id", nullable = false)
+    private Exam exam;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "student_id", nullable = false)
+    private User student;
+
+    @Column(name = "started_at", nullable = false)
+    private LocalDateTime startedAt;
+
+    @Column(name = "submitted_at")
+    private LocalDateTime submittedAt;
+
+    @Column(name = "total_score", nullable = false)
+    @Builder.Default
+    private Double totalScore = 0.0;
+
+    @Column(name = "correct_count", nullable = false)
+    @Builder.Default
+    private Integer correctCount = 0;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "status", nullable = false, length = 20)
+    @Builder.Default
+    private AttemptStatus status = AttemptStatus.IN_PROGRESS;
+
+    @OneToMany(mappedBy = "attempt", cascade = CascadeType.ALL, orphanRemoval = true)
+    @Builder.Default
+    private List<AttemptAnswer> answers = new ArrayList<>();
+
+    public void addAnswer(AttemptAnswer answer) {
+        answers.add(answer);
+        answer.setAttempt(this);
+    }
+
+    public void removeAnswer(AttemptAnswer answer) {
+        answers.remove(answer);
+        answer.setAttempt(null);
+    }
+
+    @PrePersist
+    protected void onCreate() {
+        if (this.startedAt == null) {
+            this.startedAt = LocalDateTime.now();
+        }
+        if (this.status == null) {
+            this.status = AttemptStatus.IN_PROGRESS;
+        }
+        if (this.totalScore == null) {
+            this.totalScore = 0.0;
+        }
+        if (this.correctCount == null) {
+            this.correctCount = 0;
+        }
+    }
+}
