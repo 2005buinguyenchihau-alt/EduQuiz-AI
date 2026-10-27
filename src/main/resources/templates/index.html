@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<html lang="vi" xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -35,10 +35,42 @@
                         <a class="nav-link" href="#techstack"><i class="bi bi-cpu me-1"></i>Công nghệ</a>
                     </li>
                 </ul>
-                <div class="d-flex gap-2">
+
+                <!-- Anonymous Users -->
+                <div sec:authorize="isAnonymous()" class="d-flex gap-2">
                     <a th:href="@{/login}" class="btn btn-outline-light btn-sm px-3">
                         <i class="bi bi-box-arrow-in-right me-1"></i>Đăng nhập
                     </a>
+                </div>
+
+                <!-- Authenticated Users -->
+                <div sec:authorize="isAuthenticated()" class="d-flex align-items-center gap-2">
+                    <span class="text-white small me-1">
+                        <i class="bi bi-person-circle me-1"></i>
+                        <span sec:authentication="name">Username</span>
+                    </span>
+
+                    <span sec:authorize="hasRole('ADMIN')">
+                        <a th:href="@{/admin/dashboard}" class="btn btn-warning btn-sm fw-bold">
+                            <i class="bi bi-speedometer2 me-1"></i>Admin Dashboard
+                        </a>
+                    </span>
+                    <span sec:authorize="hasRole('TEACHER')">
+                        <a th:href="@{/teacher/dashboard}" class="btn btn-light btn-sm fw-bold text-primary">
+                            <i class="bi bi-speedometer2 me-1"></i>Bàn Làm Việc
+                        </a>
+                    </span>
+                    <span sec:authorize="hasRole('STUDENT')">
+                        <a th:href="@{/student/dashboard}" class="btn btn-success btn-sm fw-bold">
+                            <i class="bi bi-speedometer2 me-1"></i>Phòng Thi
+                        </a>
+                    </span>
+
+                    <form th:action="@{/logout}" method="post" class="m-0">
+                        <button type="submit" class="btn btn-outline-light btn-sm">
+                            <i class="bi bi-box-arrow-right"></i>
+                        </button>
+                    </form>
                 </div>
             </div>
         </div>
@@ -47,8 +79,8 @@
     <!-- Hero Section -->
     <section class="py-5 bg-white border-bottom shadow-sm">
         <div class="container text-center">
-            <div class="badge bg-primary-subtle text-primary border border-primary-subtle px-3 py-2 rounded-pill mb-3">
-                <i class="bi bi-check-circle-fill me-1"></i> Bước 1: Khởi tạo Spring Boot 3 & Kết nối MySQL thành công
+            <div class="badge bg-success-subtle text-success border border-success-subtle px-3 py-2 rounded-pill mb-3">
+                <i class="bi bi-shield-check me-1"></i> Bước 3: Đã hoàn thiện Xác thực & Phân quyền 3 Vai trò (Admin, Teacher, Student)
             </div>
             <h1 class="display-5 fw-bold text-dark mb-3" th:text="${appName}">EduQuiz AI</h1>
             <p class="lead text-muted mx-auto" style="max-width: 750px;" th:text="${appTagline}">
@@ -56,11 +88,28 @@
             </p>
 
             <div class="d-flex justify-content-center gap-3 mt-4">
-                <a href="#features" class="btn btn-primary px-4 py-2 shadow-sm">
-                    <i class="bi bi-rocket-takeoff me-1"></i>Khám phá phân hệ
-                </a>
-                <a href="#system-info" class="btn btn-outline-secondary px-4 py-2">
-                    <i class="bi bi-info-circle me-1"></i>Thông số kỹ thuật
+                <div sec:authorize="isAnonymous()">
+                    <a th:href="@{/login}" class="btn btn-primary px-4 py-2 shadow-sm me-2">
+                        <i class="bi bi-box-arrow-in-right me-1"></i>Đăng nhập trải nghiệm
+                    </a>
+                </div>
+                <div sec:authorize="hasRole('ADMIN')">
+                    <a th:href="@{/admin/dashboard}" class="btn btn-danger px-4 py-2 shadow-sm me-2">
+                        <i class="bi bi-speedometer2 me-1"></i>Truy cập Admin Dashboard
+                    </a>
+                </div>
+                <div sec:authorize="hasRole('TEACHER')">
+                    <a th:href="@{/teacher/dashboard}" class="btn btn-primary px-4 py-2 shadow-sm me-2">
+                        <i class="bi bi-speedometer2 me-1"></i>Truy cập Cổng Giảng Viên
+                    </a>
+                </div>
+                <div sec:authorize="hasRole('STUDENT')">
+                    <a th:href="@{/student/dashboard}" class="btn btn-success px-4 py-2 shadow-sm me-2">
+                        <i class="bi bi-speedometer2 me-1"></i>Truy cập Cổng Sinh Viên
+                    </a>
+                </div>
+                <a href="#features" class="btn btn-outline-secondary px-4 py-2">
+                    <i class="bi bi-grid-fill me-1"></i>Xem tính năng
                 </a>
             </div>
         </div>
@@ -90,7 +139,7 @@
                                 </div>
                                 <div>
                                     <small class="text-muted text-uppercase fw-semibold">Bảo mật hệ thống</small>
-                                    <h6 class="mb-0 fw-bold">Spring Security 6</h6>
+                                    <h6 class="mb-0 fw-bold">Spring Security 6 (BCrypt)</h6>
                                 </div>
                             </div>
                         </div>
@@ -127,7 +176,7 @@
         <div class="container">
             <div class="text-center mb-5">
                 <h2 class="fw-bold">Các Phân Hệ Nghiệp Vụ Cốt Lõi</h2>
-                <p class="text-muted">Được thiết kế theo kiến trúc chuẩn MVC + Service Layer đảm bảo tính toàn vẹn và dễ mở rộng</p>
+                <p class="text-muted">Được phân quyền truy cập chặt chẽ theo 3 vai trò: Admin, Teacher và Student</p>
             </div>
 
             <div class="row g-4">

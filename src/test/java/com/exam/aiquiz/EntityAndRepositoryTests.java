@@ -49,43 +49,45 @@ class EntityAndRepositoryTests {
     @Autowired
     private AttemptAnswerRepository attemptAnswerRepository;
 
+    private Role getOrCreateRole(RoleName name, String description) {
+        return roleRepository.findByName(name)
+                .orElseGet(() -> roleRepository.save(new Role(name, description)));
+    }
+
     @Test
     @DisplayName("Kiểm tra CRUD Role và User")
     void testRoleAndUserCrud() {
-        Role teacherRole = roleRepository.save(Role.builder()
-                .name(RoleName.ROLE_TEACHER)
-                .description("Vai trò Giảng viên")
-                .build());
+        Role teacherRole = getOrCreateRole(RoleName.ROLE_TEACHER, "Vai trò Giảng viên");
         assertThat(teacherRole.getId()).isNotNull();
 
         User teacher = userRepository.save(User.builder()
-                .username("gv_nguyenvanan")
+                .username("gv_nguyenvanan_test")
                 .passwordHash("$2a$10$dummyHashValueForTestingOnly1234567890")
                 .fullName("Nguyễn Văn An")
-                .email("an.nguyen@university.edu.vn")
+                .email("an.nguyen.test@university.edu.vn")
                 .role(teacherRole)
                 .status(UserStatus.ACTIVE)
                 .build());
 
         assertThat(teacher.getId()).isNotNull();
-        assertThat(userRepository.findByUsername("gv_nguyenvanan")).isPresent();
-        assertThat(userRepository.existsByEmail("an.nguyen@university.edu.vn")).isTrue();
+        assertThat(userRepository.findByUsername("gv_nguyenvanan_test")).isPresent();
+        assertThat(userRepository.existsByEmail("an.nguyen.test@university.edu.vn")).isTrue();
     }
 
     @Test
     @DisplayName("Kiểm tra Môn học, Chương, Câu hỏi và 4 Phương án (Cascade)")
     void testSubjectChapterQuestionCascade() {
-        Role teacherRole = roleRepository.save(new Role(RoleName.ROLE_TEACHER, "Giảng viên"));
+        Role teacherRole = getOrCreateRole(RoleName.ROLE_TEACHER, "Giảng viên");
         User teacher = userRepository.save(User.builder()
-                .username("gv_lethib")
+                .username("gv_lethib_test")
                 .passwordHash("secretHash")
                 .fullName("Lê Thị B")
-                .email("b.le@university.edu.vn")
+                .email("b.le.test@university.edu.vn")
                 .role(teacherRole)
                 .build());
 
         Subject javaSubject = subjectRepository.save(Subject.builder()
-                .subjectCode("IT_JAVA_01")
+                .subjectCode("IT_JAVA_TEST")
                 .subjectName("Lập trình Java Nâng cao")
                 .description("Môn học lập trình hướng đối tượng và Spring Boot")
                 .creditHours(3)
@@ -130,27 +132,27 @@ class EntityAndRepositoryTests {
     @Test
     @DisplayName("Kiểm tra Đề thi, Phiên làm bài và Snapshot Audit của sinh viên")
     void testExamAndAttemptAnswerSnapshotAudit() {
-        Role teacherRole = roleRepository.save(new Role(RoleName.ROLE_TEACHER, "Giảng viên"));
-        Role studentRole = roleRepository.save(new Role(RoleName.ROLE_STUDENT, "Sinh viên"));
+        Role teacherRole = getOrCreateRole(RoleName.ROLE_TEACHER, "Giảng viên");
+        Role studentRole = getOrCreateRole(RoleName.ROLE_STUDENT, "Sinh viên");
 
         User teacher = userRepository.save(User.builder()
-                .username("gv_tranvanc")
+                .username("gv_tranvanc_test")
                 .passwordHash("hash")
                 .fullName("Trần Văn C")
-                .email("c.tran@university.edu.vn")
+                .email("c.tran.test@university.edu.vn")
                 .role(teacherRole)
                 .build());
 
         User student = userRepository.save(User.builder()
-                .username("sv_buid")
+                .username("sv_buid_test")
                 .passwordHash("hash")
                 .fullName("Bùi D")
-                .email("d.bui@student.edu.vn")
+                .email("d.bui.test@student.edu.vn")
                 .role(studentRole)
                 .build());
 
         Subject subject = subjectRepository.save(Subject.builder()
-                .subjectCode("CS_NET_02")
+                .subjectCode("CS_NET_TEST")
                 .subjectName("Mạng máy tính")
                 .creditHours(3)
                 .teacher(teacher)

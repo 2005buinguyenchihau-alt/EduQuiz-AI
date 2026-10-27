@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Đăng nhập - EduQuiz AI</title>
+    <!-- Bootstrap 5 CSS -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+    <link rel="stylesheet" th:href="@{/css/main.css}">
+    <style>
+        .login-container {
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: linear-gradient(135deg, #f0f4f8 0%, #d9e2ec 100%);
+        }
+        .login-card {
+            border-radius: 1rem;
+            border: none;
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.08);
+            overflow: hidden;
+            max-width: 460px;
+            width: 100%;
+        }
+    </style>
+</head>
+<body class="bg-light">
+
+<div class="login-container px-3 py-5">
+    <div class="card login-card">
+        <div class="card-header bg-primary text-white text-center py-4">
+            <a th:href="@{/}" class="text-white text-decoration-none d-inline-flex align-items-center">
+                <i class="bi bi-mortarboard-fill fs-2 me-2"></i>
+                <h3 class="mb-0 fw-bold">EduQuiz AI</h3>
+            </a>
+            <p class="mb-0 small text-white-50 mt-1">Đăng nhập hệ thống khảo thí & số hóa</p>
+        </div>
+
+        <div class="card-body p-4 p-md-5">
+            <!-- Alert Messages -->
+            <div th:if="${errorMessage}" class="alert alert-danger d-flex align-items-center alert-dismissible fade show mb-4" role="alert">
+                <i class="bi bi-exclamation-triangle-fill me-2 fs-5"></i>
+                <div th:text="${errorMessage}">Tên đăng nhập hoặc mật khẩu không chính xác!</div>
+            </div>
+
+            <div th:if="${logoutMessage}" class="alert alert-success d-flex align-items-center alert-dismissible fade show mb-4" role="alert">
+                <i class="bi bi-check-circle-fill me-2 fs-5"></i>
+                <div th:text="${logoutMessage}">Đăng xuất thành công!</div>
+            </div>
+
+            <!-- Login Form -->
+            <form th:action="@{/login}" method="post">
+                <div class="mb-3">
+                    <label for="username" class="form-label fw-semibold">Tên đăng nhập</label>
+                    <div class="input-group">
+                        <span class="input-group-text"><i class="bi bi-person"></i></span>
+                        <input type="text" class="form-control" id="username" name="username" placeholder="Nhập username" required autofocus>
+                    </div>
+                </div>
+
+                <div class="mb-4">
+                    <label for="password" class="form-label fw-semibold">Mật khẩu</label>
+                    <div class="input-group">
+                        <span class="input-group-text"><i class="bi bi-lock"></i></span>
+                        <input type="password" class="form-control" id="password" name="password" placeholder="Nhập mật khẩu" required>
+                    </div>
+                </div>
+
+                <div class="d-grid mb-3">
+                    <button type="submit" class="btn btn-primary py-2 fw-semibold">
+                        <i class="bi bi-box-arrow-in-right me-1"></i> Đăng nhập
+                    </button>
+                </div>
+                
+                <div class="text-center">
+                    <a th:href="@{/}" class="text-muted small text-decoration-none">
+                        <i class="bi bi-arrow-left me-1"></i> Quay lại trang chủ
+                    </a>
+                </div>
+            </form>
+
+            <hr class="my-4">
+
+            <!-- Demo Account Credentials Helper -->
+            <div class="bg-light p-3 rounded-3 border">
+                <div class="d-flex align-items-center justify-content-between mb-2">
+                    <small class="fw-bold text-uppercase text-secondary">Tài khoản demo sẵn có:</small>
+                </div>
+                <div class="d-flex flex-wrap gap-1">
+                    <button type="button" class="btn btn-sm btn-outline-danger" onclick="fillAccount('admin', 'Admin@123')">
+                        Admin
+                    </button>
+                    <button type="button" class="btn btn-sm btn-outline-primary" onclick="fillAccount('teacher', 'Teacher@123')">
+                        Teacher
+                    </button>
+                    <button type="button" class="btn btn-sm btn-outline-success" onclick="fillAccount('student1', 'Student@123')">
+                        Student 1
+                    </button>
+                    <button type="button" class="btn btn-sm btn-outline-secondary" onclick="fillAccount('locked_user', 'Locked@123')">
+                        Locked
+                    </button>
+                </div>
+                <small class="text-muted d-block mt-2" style="font-size: 0.75rem;">
+                    *Nhấn vào nút để điền nhanh thông tin tài khoản mẫu.
+                </small>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    function fillAccount(username, password) {
+        document.getElementById('username').value = username;
+        document.getElementById('password').value = password;
+    }
+</script>
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+</body>
+</html>
