@@ -4,12 +4,18 @@ import com.exam.aiquiz.entity.AttemptAnswer;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.stereotype.Repository;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
 @Repository
 public interface AttemptAnswerRepository extends JpaRepository<AttemptAnswer, Long> {
     List<AttemptAnswer> findByAttempt_Id(Long attemptId);
-    Optional<AttemptAnswer> findByAttempt_IdAndQuestion_Id(Long attemptId, Long questionId);
+    List<AttemptAnswer> findByAttempt_IdIn(Collection<Long> attemptIds);
+    List<AttemptAnswer> findByAttempt_IdAndQuestion_Id(Long attemptId, Long questionId);
+    Optional<AttemptAnswer> findByAttempt_IdAndQuestion_IdAndSelectedOption_Id(Long attemptId, Long questionId, Long selectedOptionId);
+    void deleteByAttempt_IdAndQuestion_Id(Long attemptId, Long questionId);
     long countByAttempt_IdAndIsCorrectTrue(Long attemptId);
+    long countByQuestion_Id(Long questionId);
+    boolean existsByQuestion_Id(Long questionId);
 }

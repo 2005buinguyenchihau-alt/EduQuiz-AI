@@ -11,6 +11,10 @@ import java.util.Optional;
 public interface SubjectRepository extends JpaRepository<Subject, Long> {
     Optional<Subject> findBySubjectCode(String subjectCode);
     boolean existsBySubjectCode(String subjectCode);
+    boolean existsBySubjectCodeAndIdNot(String subjectCode, Long id);
     List<Subject> findByTeacher_Id(Long teacherId);
+    List<Subject> findByTeacher_IdOrderByCreatedAtDesc(Long teacherId);
+    Optional<Subject> findByIdAndTeacher_Id(Long id, Long teacherId);
+    long countByTeacher_Id(Long teacherId);
     List<Subject> findAllByOrderByCreatedAtDesc();
 }

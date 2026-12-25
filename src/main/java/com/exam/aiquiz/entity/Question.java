@@ -1,6 +1,7 @@
 package com.exam.aiquiz.entity;
 
 import com.exam.aiquiz.enums.DifficultyLevel;
+import com.exam.aiquiz.enums.QuestionType;
 import jakarta.persistence.*;
 import lombok.*;
 
@@ -10,20 +11,29 @@ import java.util.List;
 
 @Entity
 @Table(name = "questions", indexes = {
+    @Index(name = "idx_question_subject", columnList = "subject_id"),
     @Index(name = "idx_question_chapter", columnList = "chapter_id"),
-    @Index(name = "idx_question_difficulty", columnList = "difficulty_level")
+    @Index(name = "idx_question_creator", columnList = "created_by"),
+    @Index(name = "idx_question_type", columnList = "question_type"),
+    @Index(name = "idx_question_difficulty", columnList = "difficulty_level"),
+    @Index(name = "idx_question_active", columnList = "is_active")
 })
 @Getter
 @Setter
 @NoArgsConstructor
 @AllArgsConstructor
 @Builder
-@ToString(exclude = {"chapter", "createdBy", "options"})
+@ToString(exclude = {"subject", "chapter", "createdBy", "options"})
 public class Question {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "question_type", nullable = false, length = 30)
+    @Builder.Default
+    private QuestionType questionType = QuestionType.SINGLE_CHOICE;
 
     @Column(name = "content", columnDefinition = "TEXT", nullable = false)
     private String content;
@@ -42,6 +52,10 @@ public class Question {
     @Column(name = "is_active", nullable = false)
     @Builder.Default
     private boolean isActive = true;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "subject_id", nullable = false)
+    private Subject subject;
 
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "chapter_id", nullable = false)
@@ -75,10 +89,40 @@ public class Question {
     protected void onCreate() {
         this.createdAt = LocalDateTime.now();
         this.updatedAt = LocalDateTime.now();
+        if (this.questionType == null) {
+            this.questionType = QuestionType.SINGLE_CHOICE;
+        }
+        syncAndValidateSubject();
     }
 
     @PreUpdate
     protected void onUpdate() {
         this.updatedAt = LocalDateTime.now();
+        syncAndValidateSubject();
+    }
+
+    private void syncAndValidateSubject() {
+        if (this.chapter != null) {
+            try {
+                Subject chapterSubject = this.chapter.getSubject();
+                if (chapterSubject != null) {
+                    if (this.subject == null) {
+                        this.subject = chapterSubject;
+                    } else {
+                        Long currentSubId = this.subject.getId();
+                        Long chapterSubId = chapterSubject.getId();
+                        if (currentSubId != null && chapterSubId != null && !currentSubId.equals(chapterSubId)) {
+                            throw new IllegalStateException("Lệch dữ liệu: Chương ID " + this.chapter.getId()
+                                    + " thuộc môn ID " + chapterSubId
+                                    + ", nhưng câu hỏi lại liên kết với môn ID " + currentSubId);
+                        }
+                    }
+                }
+            } catch (IllegalStateException e) {
+                throw e;
+            } catch (Exception ignored) {
+                // Phòng vệ chống LazyInitializationException nếu gọi ngoài Hibernate session
+            }
+        }
     }
 }

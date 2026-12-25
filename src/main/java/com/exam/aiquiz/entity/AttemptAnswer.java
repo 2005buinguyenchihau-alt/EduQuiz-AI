@@ -8,7 +8,7 @@ import java.time.LocalDateTime;
 
 @Entity
 @Table(name = "attempt_answers", uniqueConstraints = {
-    @UniqueConstraint(name = "uk_attempt_question", columnNames = {"attempt_id", "question_id"})
+    @UniqueConstraint(name = "uk_attempt_question_option", columnNames = {"attempt_id", "question_id", "selected_option_id"})
 }, indexes = {
     @Index(name = "idx_answer_attempt", columnList = "attempt_id"),
     @Index(name = "idx_answer_question", columnList = "question_id")

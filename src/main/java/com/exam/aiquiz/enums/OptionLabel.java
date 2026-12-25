@@ -4,5 +4,7 @@ public enum OptionLabel {
     A,
     B,
     C,
-    D
+    D,
+    E,
+    F
 }

@@ -9,9 +9,12 @@ import java.util.ArrayList;
 import java.util.List;
 
 @Entity
-@Table(name = "exam_attempts", indexes = {
+@Table(name = "exam_attempts", uniqueConstraints = {
+    @UniqueConstraint(name = "uk_attempt_exam_student_lock", columnNames = {"attempt_lock_key"})
+}, indexes = {
     @Index(name = "idx_attempt_exam", columnList = "exam_id"),
     @Index(name = "idx_attempt_student", columnList = "student_id"),
+    @Index(name = "idx_attempt_exam_student", columnList = "exam_id, student_id"),
     @Index(name = "idx_attempt_status", columnList = "status")
 })
 @Getter
@@ -53,6 +56,13 @@ public class ExamAttempt {
     @Builder.Default
     private AttemptStatus status = AttemptStatus.IN_PROGRESS;
 
+    @Column(name = "attempt_lock_key", length = 80)
+    private String attemptLockKey;
+
+    @Column(name = "violation_count", columnDefinition = "integer default 0")
+    @Builder.Default
+    private Integer violationCount = 0;
+
     @OneToMany(mappedBy = "attempt", cascade = CascadeType.ALL, orphanRemoval = true)
     @Builder.Default
     private List<AttemptAnswer> answers = new ArrayList<>();
@@ -80,6 +90,9 @@ public class ExamAttempt {
         }
         if (this.correctCount == null) {
             this.correctCount = 0;
+        }
+        if (this.violationCount == null) {
+            this.violationCount = 0;
         }
     }
 }
