@@ -279,6 +279,8 @@ class SecurityAndAuthTests {
             mockMvc.perform(get(redirectLocation).with(user(studentDetails)))
                     .andExpect(status().isOk())
                     .andExpect(view().name("student/exams/take"))
+                    .andExpect(content().string(Matchers.containsString("visibilitychange")))
+                    .andExpect(content().string(Matchers.containsString("/violations")))
                     .andExpect(content().string(Matchers.not(Matchers.containsString("id=\"aiFloatingWidget\""))))
                     .andExpect(content().string(Matchers.not(Matchers.containsString("/api/ai/assistant/chat"))));
         }

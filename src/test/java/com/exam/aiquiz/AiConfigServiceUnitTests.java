@@ -218,6 +218,55 @@ class AiConfigServiceUnitTests {
     }
 
     @Test
+    @DisplayName("5c. Fail-fast khi chạy profile ngoài dev/h2/test (ví dụ mysql) mà thiếu AI_ENCRYPTION_SECRET")
+    void testStrictProfileRequiresEncryptionSecretFailFast() {
+        MockEnvironment mysqlEnv = new MockEnvironment();
+        mysqlEnv.setActiveProfiles("mysql");
+
+        AiConfigServiceImpl strictServiceMissingSecret = new AiConfigServiceImpl(
+                systemSettingRepository,
+                mysqlEnv,
+                restClient,
+                objectMapper,
+                "",
+                AiConfigService.DEFAULT_MODEL,
+                AiConfigService.DEFAULT_BASE_URL,
+                "",
+                key -> null,
+                List.of()
+        );
+
+        assertThatThrownBy(strictServiceMissingSecret::validateEncryptionConfiguration)
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("AI_ENCRYPTION_SECRET");
+
+        assertThatThrownBy(() -> strictServiceMissingSecret.saveAiSettings(
+                AiConfigService.PROVIDER_GEMINI, "AIzaSyProdKey12345", "gemini-2.5-flash", null))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("AI_ENCRYPTION_SECRET");
+
+        // Khi có secret thì profile mysql chạy bình thường
+        AiConfigServiceImpl strictServiceWithSecret = new AiConfigServiceImpl(
+                systemSettingRepository,
+                mysqlEnv,
+                restClient,
+                objectMapper,
+                "",
+                AiConfigService.DEFAULT_MODEL,
+                AiConfigService.DEFAULT_BASE_URL,
+                "prod-strong-secret-2026",
+                key -> null,
+                List.of()
+        );
+        strictServiceWithSecret.validateEncryptionConfiguration();
+        strictServiceWithSecret.saveAiSettings(
+                AiConfigService.PROVIDER_GEMINI, "AIzaSyProdKey12345", "gemini-2.5-flash", null);
+        verify(systemSettingRepository, atLeastOnce()).save(argThat(s ->
+                AiConfigService.KEY_GEMINI_API_KEY.equals(s.getSettingKey())
+                        && s.getSettingValue().startsWith("enc:v1:")));
+    }
+
+    @Test
     @DisplayName("6. Xử lý Content-Type: application/octet-stream (key AQ.Ab8...) + query ?key= + mã lỗi 400/404/429/Timeout")
     void testConnectionPingScenariosWithRealRestClientExchange() {
         AiConfigServiceImpl service = buildService("", null, List.of());

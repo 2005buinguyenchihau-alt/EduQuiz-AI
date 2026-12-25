@@ -581,4 +581,87 @@ class GeminiAiServiceUnitTests {
                 .containsExactly("Câu hỏi chunk 1", "Câu hỏi chunk 2");
         mockServer.verify();
     }
+
+    @Test
+    @DisplayName("19. Multi-chunk bù quota tự động + dedup câu trùng để đạt đủ 4/4 câu yêu cầu")
+    void testGenerateQuestions_MultiChunkBackfillAndDedup() {
+        String p1 = "Nội dung chi tiết chương 1 về chuẩn hóa cơ sở dữ liệu quan hệ 1NF 2NF 3NF. ".repeat(145);
+        String p2 = "Nội dung bổ sung chương 2 về chỉ mục B-Tree và giao dịch ACID. ".repeat(45);
+        String longDoc = p1 + "\n\n" + p2; // ~14,500 chars -> 2 chunks
+
+        // Chunk 1 (được giao theo tỷ lệ lớn hơn) chỉ trả về 1 câu
+        expectGeminiSuccess("""
+                [
+                  {"content": "Câu hỏi chuẩn 3NF?", "explanation": "GT1", "options": [
+                    {"optionLabel": "A", "optionContent": "Đáp án A", "isCorrect": true},
+                    {"optionLabel": "B", "optionContent": "Đáp án B", "isCorrect": false}
+                  ]}
+                ]
+                """, MediaType.APPLICATION_JSON);
+
+        // Chunk 2 (tự động nâng target lên 3) trả 2 câu nhưng 1 câu bị trùng nội dung với chunk 1
+        expectGeminiSuccess("""
+                [
+                  {"content": "Câu hỏi chuẩn 3NF?", "explanation": "Trùng", "options": [
+                    {"optionLabel": "A", "optionContent": "Đáp án A", "isCorrect": true},
+                    {"optionLabel": "B", "optionContent": "Đáp án B", "isCorrect": false}
+                  ]},
+                  {"content": "Câu hỏi B-Tree Index?", "explanation": "GT2", "options": [
+                    {"optionLabel": "A", "optionContent": "Đáp án A", "isCorrect": true},
+                    {"optionLabel": "B", "optionContent": "Đáp án B", "isCorrect": false}
+                  ]}
+                ]
+                """, MediaType.APPLICATION_JSON);
+
+        // Backfill pass bổ sung đúng 2 câu còn thiếu trên chunk dài nhất
+        expectGeminiSuccess("""
+                [
+                  {"content": "Câu hỏi ACID Atomicity?", "explanation": "GT3", "options": [
+                    {"optionLabel": "A", "optionContent": "Đáp án A", "isCorrect": true},
+                    {"optionLabel": "B", "optionContent": "Đáp án B", "isCorrect": false}
+                  ]},
+                  {"content": "Câu hỏi Isolation Level?", "explanation": "GT4", "options": [
+                    {"optionLabel": "A", "optionContent": "Đáp án A", "isCorrect": true},
+                    {"optionLabel": "B", "optionContent": "Đáp án B", "isCorrect": false}
+                  ]}
+                ]
+                """, MediaType.APPLICATION_JSON);
+
+        List<AiQuestionPreviewDTO> result = geminiAiService.generateQuestions(
+                longDoc, 4, DifficultyLevel.MEDIUM, QuestionType.SINGLE_CHOICE
+        );
+
+        assertThat(result).hasSize(4);
+        assertThat(result).extracting(AiQuestionPreviewDTO::getContent)
+                .containsExactly("Câu hỏi chuẩn 3NF?", "Câu hỏi B-Tree Index?", "Câu hỏi ACID Atomicity?", "Câu hỏi Isolation Level?");
+        mockServer.verify();
+    }
+
+    @Test
+    @DisplayName("20. Mở khóa phản hồi JSON bọc object {\"questions\": [...]} thay vì array thuần")
+    void testGenerateQuestions_UnwrapsQuestionsObjectWrapper() {
+        String wrappedJson = """
+                {
+                  "questions": [
+                    {
+                      "content": "Câu hỏi được bọc trong object?",
+                      "explanation": "Giải thích hợp lệ",
+                      "options": [
+                        {"optionLabel": "A", "optionContent": "Đúng", "isCorrect": true},
+                        {"optionLabel": "B", "optionContent": "Sai", "isCorrect": false}
+                      ]
+                    }
+                  ]
+                }
+                """;
+        expectGeminiSuccess(wrappedJson, MediaType.APPLICATION_JSON);
+
+        List<AiQuestionPreviewDTO> result = geminiAiService.generateQuestions(
+                "Tài liệu ngắn", 1, DifficultyLevel.EASY, QuestionType.SINGLE_CHOICE
+        );
+
+        assertThat(result).hasSize(1);
+        assertThat(result.get(0).getContent()).isEqualTo("Câu hỏi được bọc trong object?");
+        mockServer.verify();
+    }
 }
