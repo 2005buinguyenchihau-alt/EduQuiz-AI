@@ -28,8 +28,9 @@ public class GeminiAiServiceImpl implements GeminiAiService {
     private static final int MAX_CONTEXT_QUESTIONS = 8;
     private static final int MAX_CHALLENGE_CONTEXT = 6;
     private static final int DEFAULT_CHUNK_CHAR_BUDGET = 12_000;
-    private static final int GENERATE_MAX_OUTPUT_TOKENS = 8192;
+    private static final int OLLAMA_CHUNK_CHAR_BUDGET = 6_000;
     private static final int MAX_PARSE_RETRIES = 1;
+    private static final int MAX_BACKFILL_CALLS = 2;
 
     private final RestClient restClient;
     private final ObjectMapper objectMapper;
@@ -44,35 +45,55 @@ public class GeminiAiServiceImpl implements GeminiAiService {
             throw new BusinessRuleException("Nội dung tài liệu rỗng, không thể tạo câu hỏi!");
         }
 
-        List<String> chunks = splitTextIntoBudgetChunks(extractedText.trim(), DEFAULT_CHUNK_CHAR_BUDGET);
+        int chunkBudget = AiConfigService.PROVIDER_OLLAMA.equalsIgnoreCase(aiConfigService.getEffectiveProvider())
+                ? OLLAMA_CHUNK_CHAR_BUDGET
+                : DEFAULT_CHUNK_CHAR_BUDGET;
+        List<String> chunks = splitTextIntoBudgetChunks(extractedText.trim(), chunkBudget);
         if (chunks.size() <= 1) {
-            return generateQuestionsFromSingleChunk(chunks.get(0), numQuestions, difficultyLevel, questionType);
+            return generateQuestionsFromSingleChunk(chunks.get(0), numQuestions, difficultyLevel, questionType, null);
         }
 
         log.info("Tài liệu dài {} ký tự -> chia thành {} chunks (ngân sách {}/chunk) để sinh {} câu hỏi",
-                extractedText.trim().length(), chunks.size(), DEFAULT_CHUNK_CHAR_BUDGET, numQuestions);
+                extractedText.trim().length(), chunks.size(), chunkBudget, numQuestions);
 
+        int[] proportionalTargets = allocateQuotaByChunkLength(chunks, numQuestions);
         List<AiQuestionPreviewDTO> merged = new ArrayList<>();
         Set<String> seenContents = new HashSet<>();
-        int basePerChunk = Math.max(1, numQuestions / chunks.size());
-        int remainder = Math.max(0, numQuestions - (basePerChunk * chunks.size()));
 
         for (int i = 0; i < chunks.size() && merged.size() < numQuestions; i++) {
             int remainingNeeded = numQuestions - merged.size();
-            int chunkTarget = Math.min(remainingNeeded, basePerChunk + (i < remainder ? 1 : 0));
+            int remainingChunks = chunks.size() - i;
+            int minBalanced = (int) Math.ceil((double) remainingNeeded / remainingChunks);
+            int chunkTarget = Math.min(remainingNeeded, Math.max(proportionalTargets[i], minBalanced));
             if (chunkTarget <= 0) {
-                break;
+                continue;
             }
             List<AiQuestionPreviewDTO> chunkQuestions = generateQuestionsFromSingleChunk(
-                    chunks.get(i), chunkTarget, difficultyLevel, questionType);
-            for (AiQuestionPreviewDTO q : chunkQuestions) {
-                String normKey = q.getContent() == null ? "" : q.getContent().trim().toLowerCase(Locale.ROOT);
-                if (!normKey.isEmpty() && seenContents.add(normKey)) {
-                    merged.add(q);
-                    if (merged.size() >= numQuestions) {
-                        break;
-                    }
+                    chunks.get(i), chunkTarget, difficultyLevel, questionType, null);
+            appendUniqueQuestions(merged, seenContents, chunkQuestions, numQuestions);
+        }
+
+        // Backfill pass nếu sau khi đi hết các chunk vẫn hụt quota (do model trả thiếu hoặc câu bị dedup)
+        if (merged.size() < numQuestions) {
+            List<Integer> chunkOrderByLength = new ArrayList<>();
+            for (int i = 0; i < chunks.size(); i++) {
+                chunkOrderByLength.add(i);
+            }
+            chunkOrderByLength.sort((a, b) -> Integer.compare(chunks.get(b).length(), chunks.get(a).length()));
+
+            int backfillAttempts = 0;
+            for (int idx : chunkOrderByLength) {
+                if (merged.size() >= numQuestions || backfillAttempts >= MAX_BACKFILL_CALLS) {
+                    break;
                 }
+                backfillAttempts++;
+                int missing = numQuestions - merged.size();
+                String avoidanceNote = buildAvoidanceInstruction(merged);
+                log.info("Chunk pass còn thiếu {} câu ({}/{}), chạy lượt bù #{} trên chunk {}",
+                        missing, merged.size(), numQuestions, backfillAttempts, idx + 1);
+                List<AiQuestionPreviewDTO> extra = generateQuestionsFromSingleChunk(
+                        chunks.get(idx), missing, difficultyLevel, questionType, avoidanceNote);
+                appendUniqueQuestions(merged, seenContents, extra, numQuestions);
             }
         }
 
@@ -82,11 +103,84 @@ public class GeminiAiServiceImpl implements GeminiAiService {
         return merged;
     }
 
+    private int[] allocateQuotaByChunkLength(List<String> chunks, int totalQuestions) {
+        int n = chunks.size();
+        int[] targets = new int[n];
+        long totalChars = 0;
+        for (String c : chunks) {
+            totalChars += Math.max(1, c.length());
+        }
+
+        if (totalQuestions >= n) {
+            Arrays.fill(targets, 1);
+            int remaining = totalQuestions - n;
+            double[] remainders = new double[n];
+            int distributed = 0;
+            for (int i = 0; i < n; i++) {
+                double exactExtra = remaining * ((double) Math.max(1, chunks.get(i).length()) / totalChars);
+                int whole = (int) Math.floor(exactExtra);
+                targets[i] += whole;
+                distributed += whole;
+                remainders[i] = exactExtra - whole;
+            }
+            while (distributed < remaining) {
+                int bestIdx = 0;
+                for (int i = 1; i < n; i++) {
+                    if (remainders[i] > remainders[bestIdx]) {
+                        bestIdx = i;
+                    }
+                }
+                targets[bestIdx]++;
+                remainders[bestIdx] = -1.0;
+                distributed++;
+            }
+        } else {
+            List<Integer> order = new ArrayList<>();
+            for (int i = 0; i < n; i++) order.add(i);
+            order.sort((a, b) -> Integer.compare(chunks.get(b).length(), chunks.get(a).length()));
+            for (int i = 0; i < totalQuestions; i++) {
+                targets[order.get(i)] = 1;
+            }
+        }
+        return targets;
+    }
+
+    private void appendUniqueQuestions(List<AiQuestionPreviewDTO> target,
+                                       Set<String> seenContents,
+                                       List<AiQuestionPreviewDTO> incoming,
+                                       int maxTotal) {
+        for (AiQuestionPreviewDTO q : incoming) {
+            String normKey = q.getContent() == null ? "" : q.getContent().trim().toLowerCase(Locale.ROOT);
+            if (!normKey.isEmpty() && seenContents.add(normKey)) {
+                target.add(q);
+                if (target.size() >= maxTotal) {
+                    break;
+                }
+            }
+        }
+    }
+
+    private String buildAvoidanceInstruction(List<AiQuestionPreviewDTO> existing) {
+        if (existing.isEmpty()) {
+            return null;
+        }
+        StringBuilder sb = new StringBuilder("KHÔNG tạo trùng ý với các câu hỏi đã có sau:\n");
+        int limit = Math.min(existing.size(), 6);
+        for (int i = 0; i < limit; i++) {
+            sb.append("- ").append(truncate(existing.get(i).getContent(), 120)).append("\n");
+        }
+        return sb.toString();
+    }
+
     private List<AiQuestionPreviewDTO> generateQuestionsFromSingleChunk(String chunkText,
                                                                         int numQuestions,
                                                                         DifficultyLevel difficultyLevel,
-                                                                        QuestionType questionType) {
+                                                                        QuestionType questionType,
+                                                                        String extraInstruction) {
         String prompt = buildPrompt(chunkText, numQuestions, difficultyLevel, questionType);
+        if (extraInstruction != null && !extraInstruction.isBlank()) {
+            prompt = prompt + "\n" + extraInstruction;
+        }
         String systemPrompt = "Bạn là chuyên gia khảo thí đại học. Chỉ trả về duy nhất một JSON Array hợp lệ đúng cấu trúc yêu cầu, không thêm giải thích ngoài JSON.";
         log.info("Yêu cầu AI tạo {} câu hỏi loại {} độ khó {} (độ dài ngữ cảnh: {} ký tự)",
                 numQuestions, questionType, difficultyLevel, chunkText.length());
@@ -98,11 +192,12 @@ public class GeminiAiServiceImpl implements GeminiAiService {
                     : prompt + "\n\nLƯU Ý SỬA LỖI ĐỊNH DẠNG: Phản hồi trước bị lỗi cú pháp JSON hoặc thiếu phương án. Hãy trả về DUY NHẤT JSON Array hợp lệ bắt đầu bằng '[' và kết thúc bằng ']', không kèm markdown hay chữ thừa.";
 
             // Lỗi HTTP/Timeout/Thiếu key sẽ ném BusinessRuleException ngay tại invokeStructuredJsonPrompt (không retry)
+            int maxOutputTokens = Math.min(4096, Math.max(1536, numQuestions * 450));
             String rawContentText = invokeStructuredJsonPrompt(
                     systemPrompt,
                     activePrompt,
                     attempt == 0 ? 0.2 : 0.1,
-                    GENERATE_MAX_OUTPUT_TOKENS,
+                    maxOutputTokens,
                     true
             );
 
@@ -496,12 +591,28 @@ public class GeminiAiServiceImpl implements GeminiAiService {
 
     private List<AiQuestionPreviewDTO> parseQuestionsJsonText(String rawText, QuestionType expectedType, DifficultyLevel expectedDiff) {
         try {
-            String jsonText = repairJsonArray(cleanJsonContainer(rawText, '[', ']'));
-
-            List<AiQuestionPreviewDTO> questions = objectMapper.readValue(
-                    jsonText,
-                    new TypeReference<List<AiQuestionPreviewDTO>>() {}
-            );
+            String trimmed = cleanJsonContainer(rawText, '[', ']');
+            List<AiQuestionPreviewDTO> questions;
+            if (trimmed.startsWith("{")) {
+                JsonNode objNode = objectMapper.readTree(trimmed);
+                if (objNode.has("questions") && objNode.path("questions").isArray()) {
+                    questions = objectMapper.convertValue(
+                            objNode.path("questions"),
+                            new TypeReference<List<AiQuestionPreviewDTO>>() {}
+                    );
+                } else if (objNode.has("content") && objNode.has("options")) {
+                    AiQuestionPreviewDTO single = objectMapper.convertValue(objNode, AiQuestionPreviewDTO.class);
+                    questions = single != null ? List.of(single) : List.of();
+                } else {
+                    questions = List.of();
+                }
+            } else {
+                String jsonText = repairJsonArray(trimmed);
+                questions = objectMapper.readValue(
+                        jsonText,
+                        new TypeReference<List<AiQuestionPreviewDTO>>() {}
+                );
+            }
 
             if (questions == null || questions.isEmpty()) {
                 throw new BusinessRuleException("Không thể phân tích dữ liệu câu hỏi từ Gemini API!");
