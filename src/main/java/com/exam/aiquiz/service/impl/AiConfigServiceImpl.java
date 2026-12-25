@@ -8,10 +8,12 @@ import com.exam.aiquiz.repository.SystemSettingRepository;
 import com.exam.aiquiz.service.AiConfigService;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import jakarta.annotation.PostConstruct;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.env.Environment;
+import org.springframework.core.env.Profiles;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.client.ResourceAccessException;
@@ -125,6 +127,14 @@ public class AiConfigServiceImpl implements AiConfigService {
         this.encryptionSecret = encryptionSecret;
         this.systemEnvReader = systemEnvReader != null ? systemEnvReader : System::getenv;
         this.dotenvSearchPaths = dotenvSearchPaths != null ? dotenvSearchPaths : List.of();
+    }
+
+    @PostConstruct
+    public void validateEncryptionConfiguration() {
+        if (isStrictEncryptionProfile() && resolveConfiguredSecretValue() == null) {
+            throw new IllegalStateException(
+                    "Cấu hình bảo mật thiếu AI_ENCRYPTION_SECRET (bắt buộc khi chạy profile ngoài dev/h2/test)!");
+        }
     }
 
     private record ResolvedApiKey(String apiKey, String source) {}
@@ -398,21 +408,47 @@ public class AiConfigServiceImpl implements AiConfigService {
         systemSettingRepository.save(setting);
     }
 
+    private boolean isStrictEncryptionProfile() {
+        if (environment == null) {
+            return false;
+        }
+        String[] activeProfiles = environment.getActiveProfiles();
+        if (activeProfiles == null || activeProfiles.length == 0) {
+            return false;
+        }
+        return !environment.acceptsProfiles(Profiles.of("dev", "h2", "test"));
+    }
+
+    private String resolveConfiguredSecretValue() {
+        if (encryptionSecret != null && !encryptionSecret.isBlank()) {
+            return encryptionSecret.trim();
+        }
+        if (environment != null) {
+            String propSecret = environment.getProperty("ai.encryption.secret");
+            if (propSecret != null && !propSecret.isBlank()) {
+                return propSecret.trim();
+            }
+        }
+        String envSecret = systemEnvReader.apply("AI_ENCRYPTION_SECRET");
+        if (envSecret != null && !envSecret.isBlank()) {
+            return envSecret.trim();
+        }
+        return null;
+    }
+
     private SecretKey resolveAesKey() {
-        String secret = encryptionSecret;
-        if ((secret == null || secret.isBlank()) && environment != null) {
-            secret = environment.getProperty("ai.encryption.secret");
-        }
-        if (secret == null || secret.isBlank()) {
-            secret = systemEnvReader.apply("AI_ENCRYPTION_SECRET");
-        }
-        if (secret == null || secret.isBlank()) {
-            log.warn("AI_ENCRYPTION_SECRET chưa được thiết lập; đang dùng khóa dẫn xuất cục bộ cho chế độ phát triển.");
+        String secret = resolveConfiguredSecretValue();
+        if (secret == null) {
+            if (isStrictEncryptionProfile()) {
+                throw new IllegalStateException(
+                        "AI_ENCRYPTION_SECRET bắt buộc phải được cấu hình khi chạy profile ngoài dev/h2/test!");
+            }
+            log.warn("AI_ENCRYPTION_SECRET chưa được thiết lập; đang dùng khóa dẫn xuất cục bộ cho chế độ dev/h2/test.");
             secret = "eduquiz-ai-local-dev-secret-v1";
         }
         try {
             byte[] keyBytes = MessageDigest.getInstance("SHA-256")
-                    .digest(secret.trim().getBytes(StandardCharsets.UTF_8));
+                    .digest(secret.getBytes(StandardCharsets.UTF_8));
             return new SecretKeySpec(keyBytes, "AES");
         } catch (Exception ex) {
             throw new IllegalStateException("Không thể khởi tạo khóa mã hóa AES-256", ex);
@@ -420,11 +456,12 @@ public class AiConfigServiceImpl implements AiConfigService {
     }
 
     private String encryptApiKey(String plainKey) {
+        SecretKey aesKey = resolveAesKey();
         try {
             byte[] iv = new byte[GCM_IV_BYTES];
             SECURE_RANDOM.nextBytes(iv);
             Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");
-            cipher.init(Cipher.ENCRYPT_MODE, resolveAesKey(), new GCMParameterSpec(GCM_TAG_BITS, iv));
+            cipher.init(Cipher.ENCRYPT_MODE, aesKey, new GCMParameterSpec(GCM_TAG_BITS, iv));
             byte[] cipherBytes = cipher.doFinal(plainKey.getBytes(StandardCharsets.UTF_8));
             byte[] combined = ByteBuffer.allocate(iv.length + cipherBytes.length)
                     .put(iv)

@@ -59,7 +59,7 @@ Cả chức năng **Số hóa PDF bằng AI** và **Trợ lý EduQuiz AI nổi**
 2. **Biến môi trường hệ điều hành (`GEMINI_API_KEY`)**.
 3. **File cấu hình cục bộ (`.env` / `application-local.properties` / `application.properties`)**.
 
-> **Bảo mật khuyến nghị:** Thiết lập biến môi trường `AI_ENCRYPTION_SECRET` (tối thiểu 16 ký tự) khi triển khai thực tế để mã hóa API Key trong `system_settings`.
+> **Bảo mật bắt buộc (Non-dev / MySQL / Production):** Khi chạy với profile ngoài `dev`/`h2`/`test` (ví dụ `SPRING_PROFILES_ACTIVE=mysql`), hệ thống **bắt buộc phải có `AI_ENCRYPTION_SECRET`** (fail-fast khi khởi động nếu thiếu). Fallback cục bộ chỉ dùng cho môi trường `dev`/`h2`/`test`.
 
 ### Cách 1: Cấu hình trực tiếp trên giao diện Admin (Khuyên dùng khi Demo)
 1. Đăng nhập bằng tài khoản Admin (`admin` / `Admin@123`).
