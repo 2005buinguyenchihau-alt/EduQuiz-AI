@@ -1,74 +1,66 @@
 <!DOCTYPE html>
 <html lang="vi" xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
+
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title th:text="${appName} + ' - Trang chủ'">EduQuiz AI - Trang chủ</title>
-    <!-- Bootstrap 5 CSS -->
+    <title th:text="${appName} + ' - Nền tảng Khảo thí Trực tuyến'">EduQuiz AI - Trang chủ</title>
+    <meta name="_csrf" th:if="${_csrf != null}" th:content="${_csrf.token}" />
+    <meta name="_csrf_header" th:if="${_csrf != null}" th:content="${_csrf.headerName}" />
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600;700&family=Newsreader:ital,opsz,wght@0,6..72,500;0,6..72,600;0,6..72,700;1,6..72,500&display=swap" rel="stylesheet">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
-    <!-- Bootstrap Icons -->
     <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
-    <!-- Custom CSS -->
-    <link rel="stylesheet" th:href="@{/css/main.css}">
+    <link rel="stylesheet" th:href="@{/css/app.css}">
 </head>
-<body class="bg-light d-flex flex-column min-vh-100">
 
-    <!-- Header / Navbar -->
-    <nav class="navbar navbar-expand-lg navbar-dark bg-primary shadow-sm sticky-top">
+<body class="d-flex flex-column min-vh-100">
+
+    <!-- Hairline Editorial Topbar -->
+    <nav class="navbar navbar-expand-lg navbar-light sticky-top editorial-navbar" aria-label="Điều hướng chính">
         <div class="container">
-            <a class="navbar-brand d-flex align-items-center fw-bold" th:href="@{/}">
-                <i class="bi bi-mortarboard-fill me-2 fs-4"></i>
+            <a class="app-topbar-brand" th:href="@{/}">
+                <span class="brand-mark"><i class="bi bi-mortarboard-fill" aria-hidden="true"></i></span>
                 <span th:text="${appName}">EduQuiz AI</span>
+                <span class="brand-seal" aria-hidden="true"></span>
             </a>
-            <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#mainNavbar">
+
+            <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#mainNavbar"
+                    aria-controls="mainNavbar" aria-expanded="false" aria-label="Mở điều hướng">
                 <span class="navbar-toggler-icon"></span>
             </button>
+
             <div class="collapse navbar-collapse" id="mainNavbar">
-                <ul class="navbar-nav me-auto mb-2 mb-lg-0">
-                    <li class="nav-item">
-                        <a class="nav-link active" th:href="@{/}"><i class="bi bi-house-door me-1"></i>Trang chủ</a>
-                    </li>
-                    <li class="nav-item">
-                        <a class="nav-link" href="#features"><i class="bi bi-stars me-1"></i>Tính năng</a>
-                    </li>
-                    <li class="nav-item">
-                        <a class="nav-link" href="#techstack"><i class="bi bi-cpu me-1"></i>Công nghệ</a>
-                    </li>
+                <ul class="navbar-nav me-auto ms-lg-4 mb-2 mb-lg-0 gap-lg-3">
+                    <li class="nav-item"><a class="nav-link text-secondary fw-medium small" href="#roles">Phân hệ vai trò</a></li>
+                    <li class="nav-item"><a class="nav-link text-secondary fw-medium small" href="#workflow">Quy trình khảo thí</a></li>
                 </ul>
 
-                <!-- Anonymous Users -->
-                <div sec:authorize="isAnonymous()" class="d-flex gap-2">
-                    <a th:href="@{/login}" class="btn btn-outline-light btn-sm px-3">
-                        <i class="bi bi-box-arrow-in-right me-1"></i>Đăng nhập
+                <div sec:authorize="isAnonymous()">
+                    <a th:href="@{/login}" class="btn btn-vermilion btn-sm px-3">
+                        <i class="bi bi-box-arrow-in-right" aria-hidden="true"></i>
+                        <span>Đăng nhập hệ thống</span>
                     </a>
                 </div>
 
-                <!-- Authenticated Users -->
                 <div sec:authorize="isAuthenticated()" class="d-flex align-items-center gap-2">
-                    <span class="text-white small me-1">
-                        <i class="bi bi-person-circle me-1"></i>
-                        <span sec:authentication="name">Username</span>
+                    <span class="text-secondary small me-1">
+                        <i class="bi bi-person-circle me-1 text-muted" aria-hidden="true"></i>
+                        <strong class="text-dark" sec:authentication="name">Username</strong>
                     </span>
-
-                    <span sec:authorize="hasRole('ADMIN')">
-                        <a th:href="@{/admin/dashboard}" class="btn btn-warning btn-sm fw-bold">
-                            <i class="bi bi-speedometer2 me-1"></i>Admin Dashboard
-                        </a>
-                    </span>
-                    <span sec:authorize="hasRole('TEACHER')">
-                        <a th:href="@{/teacher/dashboard}" class="btn btn-light btn-sm fw-bold text-primary">
-                            <i class="bi bi-speedometer2 me-1"></i>Bàn Làm Việc
-                        </a>
-                    </span>
-                    <span sec:authorize="hasRole('STUDENT')">
-                        <a th:href="@{/student/dashboard}" class="btn btn-success btn-sm fw-bold">
-                            <i class="bi bi-speedometer2 me-1"></i>Phòng Thi
-                        </a>
-                    </span>
-
+                    <a sec:authorize="hasRole('ADMIN')" th:href="@{/admin/dashboard}" class="btn btn-vermilion btn-sm">
+                        Vào Quản trị
+                    </a>
+                    <a sec:authorize="hasRole('TEACHER')" th:href="@{/teacher/dashboard}" class="btn btn-vermilion btn-sm">
+                        Vào Cổng Giảng viên
+                    </a>
+                    <a sec:authorize="hasRole('STUDENT')" th:href="@{/student/dashboard}" class="btn btn-vermilion btn-sm">
+                        Vào Cổng Sinh viên
+                    </a>
                     <form th:action="@{/logout}" method="post" class="m-0">
-                        <button type="submit" class="btn btn-outline-light btn-sm">
-                            <i class="bi bi-box-arrow-right"></i>
+                        <button type="submit" class="btn btn-outline-secondary btn-sm" aria-label="Đăng xuất">
+                            <i class="bi bi-box-arrow-right" aria-hidden="true"></i>
                         </button>
                     </form>
                 </div>
@@ -76,195 +68,223 @@
         </div>
     </nav>
 
-    <!-- Hero Section -->
-    <section class="py-5 bg-white border-bottom shadow-sm">
-        <div class="container text-center">
-            <div class="badge bg-success-subtle text-success border border-success-subtle px-3 py-2 rounded-pill mb-3">
-                <i class="bi bi-shield-check me-1"></i> Bước 3: Đã hoàn thiện Xác thực & Phân quyền 3 Vai trò (Admin, Teacher, Student)
-            </div>
-            <h1 class="display-5 fw-bold text-dark mb-3" th:text="${appName}">EduQuiz AI</h1>
-            <p class="lead text-muted mx-auto" style="max-width: 750px;" th:text="${appTagline}">
-                Hệ thống số hóa ngân hàng câu hỏi và thi trực tuyến tích hợp AI
-            </p>
+    <main class="flex-grow-1">
+        <!-- Editorial Asymmetric Spread + Interactive Exam Specimen -->
+        <section class="editorial-hero-spread py-5">
+            <div class="container py-lg-3">
+                <div class="row align-items-start g-4 g-lg-5">
+                    <div class="col-lg-6">
+                        <div class="editorial-kicker">Số hóa ngân hàng câu hỏi &bull; Tổ chức thi trực tuyến</div>
+                        <h1 class="display-4 fw-semibold mb-3" th:text="${appName}">EduQuiz AI</h1>
+                        <p class="fs-5 mb-4" style="color: var(--text-secondary); max-width: 540px;" th:text="${appTagline}">
+                            Hệ thống số hóa ngân hàng câu hỏi và thi trực tuyến tích hợp AI
+                        </p>
+                        <p class="small mb-4" style="color: var(--text-muted); max-width: 540px;">
+                            Giảng viên trích xuất câu hỏi từ giáo trình PDF theo từng trang và kiểm duyệt trước khi phát hành.
+                            Sinh viên làm bài thi có đồng hồ máy chủ, tự động lưu từng đáp án và xem giải thích ngay sau khi nộp.
+                        </p>
 
-            <div class="d-flex justify-content-center gap-3 mt-4">
-                <div sec:authorize="isAnonymous()">
-                    <a th:href="@{/login}" class="btn btn-primary px-4 py-2 shadow-sm me-2">
-                        <i class="bi bi-box-arrow-in-right me-1"></i>Đăng nhập trải nghiệm
-                    </a>
-                </div>
-                <div sec:authorize="hasRole('ADMIN')">
-                    <a th:href="@{/admin/dashboard}" class="btn btn-danger px-4 py-2 shadow-sm me-2">
-                        <i class="bi bi-speedometer2 me-1"></i>Truy cập Admin Dashboard
-                    </a>
-                </div>
-                <div sec:authorize="hasRole('TEACHER')">
-                    <a th:href="@{/teacher/dashboard}" class="btn btn-primary px-4 py-2 shadow-sm me-2">
-                        <i class="bi bi-speedometer2 me-1"></i>Truy cập Cổng Giảng Viên
-                    </a>
-                </div>
-                <div sec:authorize="hasRole('STUDENT')">
-                    <a th:href="@{/student/dashboard}" class="btn btn-success px-4 py-2 shadow-sm me-2">
-                        <i class="bi bi-speedometer2 me-1"></i>Truy cập Cổng Sinh Viên
-                    </a>
-                </div>
-                <a href="#features" class="btn btn-outline-secondary px-4 py-2">
-                    <i class="bi bi-grid-fill me-1"></i>Xem tính năng
-                </a>
-            </div>
-        </div>
-    </section>
+                        <div class="d-flex flex-wrap gap-2">
+                            <div sec:authorize="isAnonymous()">
+                                <a th:href="@{/login}" class="btn btn-vermilion px-4 py-2">
+                                    Mở trang đăng nhập
+                                </a>
+                            </div>
+                            <div sec:authorize="hasRole('ADMIN')">
+                                <a th:href="@{/admin/dashboard}" class="btn btn-vermilion px-4 py-2">
+                                    Mở bảng điều khiển Quản trị
+                                </a>
+                            </div>
+                            <div sec:authorize="hasRole('TEACHER')">
+                                <a th:href="@{/teacher/dashboard}" class="btn btn-vermilion px-4 py-2">
+                                    Mở không gian Giảng viên
+                                </a>
+                            </div>
+                            <div sec:authorize="hasRole('STUDENT')">
+                                <a th:href="@{/student/dashboard}" class="btn btn-vermilion px-4 py-2">
+                                    Mở cổng Sinh viên
+                                </a>
+                            </div>
+                            <a href="#roles" class="btn btn-outline-ink px-4 py-2">
+                                Xem phân hệ theo vai trò
+                            </a>
+                        </div>
+                    </div>
 
-    <!-- System Status Bar -->
-    <section id="system-info" class="py-4 bg-light">
-        <div class="container">
-            <div class="card border-0 shadow-sm rounded-3">
-                <div class="card-body p-4">
-                    <div class="row g-3 align-items-center">
-                        <div class="col-md-3">
-                            <div class="d-flex align-items-center">
-                                <div class="bg-success text-white p-3 rounded-circle me-3">
-                                    <i class="bi bi-database-check fs-4"></i>
-                                </div>
+                    <!-- Interactive Exam Question Specimen -->
+                    <div class="col-lg-6">
+                        <div class="editorial-specimen-card p-4">
+                            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 pb-3 mb-3 border-bottom">
                                 <div>
-                                    <small class="text-muted text-uppercase fw-semibold">Cơ sở dữ liệu</small>
-                                    <h6 class="mb-0 text-success fw-bold">MySQL 8.4.3 (aiquiz_db)</h6>
+                                    <div class="font-mono-num small fw-semibold" style="color: var(--accent-vermilion);">CS201 &bull; CÂU HỎI MINH HỌA</div>
+                                    <div class="small text-muted">Trích từ ngân hàng Cơ sở dữ liệu (bấm chọn để thử chấm điểm)</div>
                                 </div>
+                                <span class="role-pill role-pill-teacher">Chuẩn 3NF</span>
                             </div>
-                        </div>
-                        <div class="col-md-3">
-                            <div class="d-flex align-items-center">
-                                <div class="bg-primary text-white p-3 rounded-circle me-3">
-                                    <i class="bi bi-shield-check fs-4"></i>
-                                </div>
-                                <div>
-                                    <small class="text-muted text-uppercase fw-semibold">Bảo mật hệ thống</small>
-                                    <h6 class="mb-0 fw-bold">Spring Security 6 (BCrypt)</h6>
-                                </div>
+
+                            <p class="fw-semibold mb-3" style="color: var(--text-primary); font-size: 1rem;">
+                                Điều kiện nào bắt buộc để một quan hệ đạt Dạng chuẩn 3 (3NF) sau khi đã đạt 2NF?
+                            </p>
+
+                            <div class="d-flex flex-column gap-2" id="specimenOptions">
+                                <button type="button" class="quiz-demo-option" data-correct="false" onclick="selectSpecimenOption(this, false)">
+                                    <span class="font-mono-num fw-bold">A.</span>
+                                    <span>Mọi thuộc tính đều chứa giá trị nguyên tố, không lặp nhóm.</span>
+                                </button>
+                                <button type="button" class="quiz-demo-option" data-correct="true" onclick="selectSpecimenOption(this, true)">
+                                    <span class="font-mono-num fw-bold">B.</span>
+                                    <span>Không tồn tại phụ thuộc hàm bắc cầu từ khóa chính tới thuộc tính không khóa.</span>
+                                </button>
+                                <button type="button" class="quiz-demo-option" data-correct="false" onclick="selectSpecimenOption(this, false)">
+                                    <span class="font-mono-num fw-bold">C.</span>
+                                    <span>Bảng chỉ được phép có duy nhất một khóa ngoại tham chiếu sang bảng khác.</span>
+                                </button>
+                                <button type="button" class="quiz-demo-option" data-correct="false" onclick="selectSpecimenOption(this, false)">
+                                    <span class="font-mono-num fw-bold">D.</span>
+                                    <span>Toàn bộ cột văn bản phải được đánh chỉ mục toàn phần (Full-text Index).</span>
+                                </button>
                             </div>
-                        </div>
-                        <div class="col-md-3">
-                            <div class="d-flex align-items-center">
-                                <div class="bg-info text-white p-3 rounded-circle me-3">
-                                    <i class="bi bi-magic fs-4"></i>
-                                </div>
-                                <div>
-                                    <small class="text-muted text-uppercase fw-semibold">Trí tuệ nhân tạo</small>
-                                    <h6 class="mb-0 fw-bold">Google Gemini API</h6>
-                                </div>
-                            </div>
-                        </div>
-                        <div class="col-md-3">
-                            <div class="d-flex align-items-center">
-                                <div class="bg-warning text-dark p-3 rounded-circle me-3">
-                                    <i class="bi bi-clock-history fs-4"></i>
-                                </div>
-                                <div>
-                                    <small class="text-muted text-uppercase fw-semibold">Thời gian máy chủ</small>
-                                    <h6 class="mb-0 text-dark fw-bold" th:text="${currentTime}">12:00:00 27/10/2026</h6>
+
+                            <div id="specimenFeedback" class="mt-3 p-3 border small d-none" style="background-color: var(--bg-app); border-color: var(--border-color) !important;">
+                                <div id="specimenStatus" class="fw-bold mb-1"></div>
+                                <div class="text-secondary">
+                                    <strong>Giải thích:</strong> Một quan hệ đạt 3NF khi đã đạt 2NF và mọi thuộc tính không khóa đều phụ thuộc trực tiếp vào khóa chính, không phụ thuộc bắc cầu qua một thuộc tính không khóa khác.
                                 </div>
                             </div>
                         </div>
                     </div>
                 </div>
             </div>
-        </div>
-    </section>
+        </section>
 
-    <!-- Core Features Grid -->
-    <section id="features" class="py-5">
-        <div class="container">
-            <div class="text-center mb-5">
-                <h2 class="fw-bold">Các Phân Hệ Nghiệp Vụ Cốt Lõi</h2>
-                <p class="text-muted">Được phân quyền truy cập chặt chẽ theo 3 vai trò: Admin, Teacher và Student</p>
-            </div>
-
-            <div class="row g-4">
-                <!-- Feature 1 -->
-                <div class="col-md-6 col-lg-3">
-                    <div class="card h-100 border-0 shadow-sm rounded-3 hover-card">
-                        <div class="card-body p-4 text-center">
-                            <div class="feature-icon bg-primary-subtle text-primary mb-3 mx-auto">
-                                <i class="bi bi-folder2-open fs-2"></i>
-                            </div>
-                            <h5 class="fw-bold">Ngân Hàng Câu Hỏi</h5>
-                            <p class="text-muted small">Quản lý cây thư mục Môn học - Chương. Tạo câu hỏi trắc nghiệm chuẩn 4 đáp án A/B/C/D và giải thích chi tiết.</p>
-                        </div>
+        <!-- Role Directory (Architectural 3-Column Index) -->
+        <section id="roles" class="py-5">
+            <div class="container">
+                <div class="d-flex flex-wrap justify-content-between align-items-end gap-2 mb-4">
+                    <div>
+                        <div class="editorial-kicker">Phân quyền sử dụng</div>
+                        <h2 class="h3 mb-1">Ba phân hệ làm việc tách biệt</h2>
+                        <p class="text-muted small mb-0">Mỗi tài khoản đi thẳng vào quy trình công việc tương ứng sau khi xác thực.</p>
                     </div>
                 </div>
 
-                <!-- Feature 2 -->
-                <div class="col-md-6 col-lg-3">
-                    <div class="card h-100 border-0 shadow-sm rounded-3 hover-card">
-                        <div class="card-body p-4 text-center">
-                            <div class="feature-icon bg-success-subtle text-success mb-3 mx-auto">
-                                <i class="bi bi-file-earmark-pdf fs-2"></i>
-                            </div>
-                            <h5 class="fw-bold">AI Số Hóa PDF</h5>
-                            <p class="text-muted small">Bóc tách giáo trình bằng Apache PDFBox, gửi Prompt ép JSON sang Gemini API kèm giao diện Preview & Approve.</p>
+                <div class="editorial-index-grid">
+                    <div class="editorial-index-col">
+                        <div class="d-flex justify-content-between align-items-center mb-3">
+                            <span class="font-mono-num small text-muted">01 / TEACHER</span>
+                            <span class="role-pill role-pill-teacher">Giảng viên</span>
+                        </div>
+                        <h3 class="h5 fw-bold mb-2">Biên soạn &amp; Khảo thí</h3>
+                        <ul class="small text-secondary ps-3 mb-4">
+                            <li class="mb-1">Quản lý Môn học, Chương và ngân hàng câu hỏi nhiều loại</li>
+                            <li class="mb-1">Tải PDF theo khoảng trang, để AI đề xuất và kiểm duyệt trước khi lưu</li>
+                            <li>Đóng gói đề thi thủ công hoặc ma trận, theo dõi phổ điểm và xuất CSV</li>
+                        </ul>
+                        <div class="mt-auto">
+                            <a sec:authorize="hasRole('TEACHER')" th:href="@{/teacher/dashboard}" class="btn btn-primary btn-sm w-100">
+                                Mở Cổng Giảng viên
+                            </a>
+                            <a sec:authorize="!hasRole('TEACHER')" th:href="@{/login}" class="btn btn-outline-primary btn-sm w-100">
+                                Đăng nhập Giảng viên (teacher)
+                            </a>
                         </div>
                     </div>
-                </div>
 
-                <!-- Feature 3 -->
-                <div class="col-md-6 col-lg-3">
-                    <div class="card h-100 border-0 shadow-sm rounded-3 hover-card">
-                        <div class="card-body p-4 text-center">
-                            <div class="feature-icon bg-warning-subtle text-warning mb-3 mx-auto">
-                                <i class="bi bi-grid-3x3-gap fs-2"></i>
-                            </div>
-                            <h5 class="fw-bold">Tạo Đề & Ma Trận</h5>
-                            <p class="text-muted small">Tạo đề thi thủ công hoặc bốc ngẫu nhiên theo ma trận tỷ lệ nhận thức: Dễ, Trung bình, Vận dụng.</p>
+                    <div class="editorial-index-col">
+                        <div class="d-flex justify-content-between align-items-center mb-3">
+                            <span class="font-mono-num small text-muted">02 / STUDENT</span>
+                            <span class="role-pill role-pill-student">Sinh viên</span>
+                        </div>
+                        <h3 class="h5 fw-bold mb-2">Dự thi &amp; Tự luyện</h3>
+                        <ul class="small text-secondary ps-3 mb-4">
+                            <li class="mb-1">Xem danh sách kỳ thi đang mở và thời gian làm bài</li>
+                            <li class="mb-1">Phòng thi độc lập, tự động lưu đáp án và đánh dấu câu cần xem lại</li>
+                            <li>Nộp bài nhận điểm ngay, xem giải thích và tạo bài luyện điểm yếu</li>
+                        </ul>
+                        <div class="mt-auto">
+                            <a sec:authorize="hasRole('STUDENT')" th:href="@{/student/dashboard}" class="btn btn-outline-ink btn-sm w-100">
+                                Mở Cổng Sinh viên
+                            </a>
+                            <a sec:authorize="!hasRole('STUDENT')" th:href="@{/login}" class="btn btn-outline-ink btn-sm w-100">
+                                Đăng nhập Sinh viên (student1)
+                            </a>
                         </div>
                     </div>
-                </div>
 
-                <!-- Feature 4 -->
-                <div class="col-md-6 col-lg-3">
-                    <div class="card h-100 border-0 shadow-sm rounded-3 hover-card">
-                        <div class="card-body p-4 text-center">
-                            <div class="feature-icon bg-danger-subtle text-danger mb-3 mx-auto">
-                                <i class="bi bi-stopwatch fs-2"></i>
-                            </div>
-                            <h5 class="fw-bold">Thi & Chấm Tự Động</h5>
-                            <p class="text-muted small">Phòng thi với Timer Server, Auto-save ngầm Fetch API chống mất bài khi rớt mạng, chấm điểm Idempotent tức thì.</p>
+                    <div class="editorial-index-col">
+                        <div class="d-flex justify-content-between align-items-center mb-3">
+                            <span class="font-mono-num small text-muted">03 / ADMIN</span>
+                            <span class="role-pill role-pill-admin">Quản trị viên</span>
+                        </div>
+                        <h3 class="h5 fw-bold mb-2">Vận hành &amp; Cấu hình AI</h3>
+                        <ul class="small text-secondary ps-3 mb-4">
+                            <li class="mb-1">Tạo tài khoản, nhập hàng loạt CSV, khóa hoặc mở khóa người dùng</li>
+                            <li class="mb-1">Cấu hình nhà cung cấp AI (Gemini, Groq, OpenRouter, Ollama Local)</li>
+                            <li>Giám sát toàn bộ đề thi và đóng khẩn cấp ca thi khi cần</li>
+                        </ul>
+                        <div class="mt-auto">
+                            <a sec:authorize="hasRole('ADMIN')" th:href="@{/admin/dashboard}" class="btn btn-vermilion btn-sm w-100">
+                                Mở Bảng điều khiển Admin
+                            </a>
+                            <a sec:authorize="!hasRole('ADMIN')" th:href="@{/login}" class="btn btn-vermilion btn-sm w-100">
+                                Đăng nhập Quản trị (admin)
+                            </a>
                         </div>
                     </div>
                 </div>
             </div>
-        </div>
-    </section>
+        </section>
 
-    <!-- Tech Stack Details -->
-    <section id="techstack" class="py-5 bg-white border-top">
-        <div class="container">
-            <div class="text-center mb-4">
-                <h3 class="fw-bold">Hệ Sinh Thái Kỹ Thuật (Tech Stack)</h3>
-                <p class="text-muted">Được kiểm tra tương thích kỹ lưỡng</p>
+        <!-- Workflow Specification Strip -->
+        <section id="workflow" class="py-4 bg-white border-top">
+            <div class="container">
+                <div class="row g-3 align-items-center">
+                    <div class="col-lg-8">
+                        <div class="d-flex flex-wrap gap-3 small text-secondary">
+                            <span><i class="bi bi-file-earmark-pdf me-1" style="color: var(--accent-vermilion);" aria-hidden="true"></i> Bóc tách PDF theo trang</span>
+                            <span><i class="bi bi-check2-square me-1 text-primary" aria-hidden="true"></i> Kiểm duyệt câu hỏi trước khi lưu</span>
+                            <span><i class="bi bi-clock me-1 text-success" aria-hidden="true"></i> Đồng bộ đáp án &amp; đếm ngược theo máy chủ</span>
+                        </div>
+                    </div>
+                    <div class="col-lg-4 text-lg-end small text-muted">
+                        Thời gian máy chủ: <strong class="text-dark font-mono-num" th:text="${currentTime}">12:00:00</strong>
+                    </div>
+                </div>
             </div>
-            <div class="d-flex flex-wrap justify-content-center gap-2">
-                <span class="badge bg-secondary p-2 px-3 fs-6">Java 21 LTS</span>
-                <span class="badge bg-secondary p-2 px-3 fs-6">Spring Boot 3.3.5</span>
-                <span class="badge bg-secondary p-2 px-3 fs-6">Spring Security 6</span>
-                <span class="badge bg-secondary p-2 px-3 fs-6">Thymeleaf</span>
-                <span class="badge bg-secondary p-2 px-3 fs-6">Bootstrap 5.3</span>
-                <span class="badge bg-secondary p-2 px-3 fs-6">MySQL 8.4</span>
-                <span class="badge bg-secondary p-2 px-3 fs-6">Spring Data JPA / Hibernate</span>
-                <span class="badge bg-secondary p-2 px-3 fs-6">Apache PDFBox 2.0.31</span>
-                <span class="badge bg-secondary p-2 px-3 fs-6">Google Gemini API</span>
-                <span class="badge bg-secondary p-2 px-3 fs-6">JUnit 5 / Mockito</span>
-            </div>
-        </div>
-    </section>
+        </section>
+    </main>
 
-    <!-- Footer -->
-    <footer class="mt-auto py-3 bg-dark text-white-50 text-center">
-        <div class="container">
-            <small>&copy; 2026 <strong>EduQuiz AI</strong> - Đồ án tốt nghiệp / Nghiên cứu ứng dụng CNTT. Tất cả các quyền được bảo lưu.</small>
-        </div>
+    <footer class="app-footer">
+        &copy; 2026 <strong>EduQuiz AI</strong> &bull; Hệ thống Số hóa Ngân hàng Câu hỏi &amp; Thi Trực tuyến
     </footer>
 
-    <!-- Bootstrap 5 JS Bundle -->
+    <th:block sec:authorize="isAuthenticated()">
+        <div th:replace="~{fragments/ai-widget :: floatingWidget}"></div>
+    </th:block>
+
+    <script>
+        function selectSpecimenOption(btn, isCorrect) {
+            const buttons = document.querySelectorAll('#specimenOptions .quiz-demo-option');
+            buttons.forEach(function (item) {
+                item.classList.remove('is-selected-correct', 'is-selected-wrong');
+                item.setAttribute('aria-pressed', 'false');
+            });
+            btn.setAttribute('aria-pressed', 'true');
+            btn.classList.add(isCorrect ? 'is-selected-correct' : 'is-selected-wrong');
+
+            const feedback = document.getElementById('specimenFeedback');
+            const status = document.getElementById('specimenStatus');
+            feedback.classList.remove('d-none');
+            if (isCorrect) {
+                status.className = 'fw-bold mb-1 text-success';
+                status.textContent = 'Chính xác (Đáp án B).';
+            } else {
+                status.className = 'fw-bold mb-1 text-danger';
+                status.textContent = 'Chưa chính xác. Đáp án đúng là B.';
+            }
+        }
+    </script>
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
 </body>
+
 </html>

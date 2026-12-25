@@ -1,0 +1,618 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{fragments/layout :: shell('Sổ tay câu sai', 'student-mistakes', 'Sổ tay câu sai', ~{::#pageContent}, ~{::#pageHead}, ~{::#pageScripts})}">
+<head>
+    <th:block id="pageHead">
+        <style>
+            .mode-tabs {
+                display: inline-flex;
+                flex-wrap: wrap;
+                border: 1px solid var(--border-ink);
+                border-radius: var(--control-radius);
+                background-color: var(--bg-surface);
+                overflow: hidden;
+            }
+            .mode-tab-btn {
+                border: none;
+                border-right: 1px solid var(--border-color);
+                background-color: transparent;
+                color: var(--text-secondary);
+                padding: 0.55rem 1rem;
+                min-height: 44px;
+                font-size: 0.875rem;
+                font-weight: 600;
+                display: inline-flex;
+                align-items: center;
+                gap: 0.45rem;
+                transition: background-color 0.14s ease, color 0.14s ease;
+            }
+            .mode-tab-btn:last-child {
+                border-right: none;
+            }
+            .mode-tab-btn:hover {
+                background-color: var(--bg-app);
+                color: var(--text-primary);
+            }
+            .mode-tab-btn[aria-selected="true"] {
+                background-color: var(--ink-dark);
+                color: var(--paper-bg);
+            }
+            .mistake-card {
+                border: 1px solid var(--border-color);
+                border-top: 3px solid var(--border-ink);
+                border-radius: var(--card-radius);
+                background-color: var(--bg-surface);
+            }
+            .mistake-card.is-wrong-choice {
+                border-top-color: var(--accent-vermilion);
+            }
+            .mistake-opt-row {
+                border: 1px solid var(--border-color);
+                border-radius: var(--control-radius);
+                padding: 0.65rem 0.9rem;
+                display: flex;
+                justify-content: space-between;
+                align-items: center;
+                gap: 0.75rem;
+                font-size: 0.9rem;
+            }
+            .mistake-opt-wrong {
+                background-color: #FEF2F2;
+                border-color: #FCA5A5;
+                color: #7F1D1D;
+            }
+            .mistake-opt-correct {
+                background-color: #ECFDF5;
+                border-color: #6EE7B7;
+                color: #14532D;
+            }
+            .flashcard-sheet {
+                border: 1px solid var(--border-ink);
+                border-top: 4px solid var(--accent-vermilion);
+                border-radius: var(--card-radius);
+                background-color: var(--bg-surface);
+                padding: 1.75rem;
+            }
+            .drill-opt-item {
+                display: flex;
+                align-items: flex-start;
+                gap: 0.7rem;
+                padding: 0.7rem 0.9rem;
+                min-height: 44px;
+                border: 1px solid var(--border-color);
+                border-radius: var(--control-radius);
+                background-color: var(--bg-surface);
+                cursor: pointer;
+                transition: background-color 0.14s ease, border-color 0.14s ease;
+            }
+            .drill-opt-item:hover {
+                background-color: #FAF8F4;
+                border-color: var(--border-ink);
+            }
+            .drill-opt-item:has(input:checked) {
+                background-color: var(--accent-soft);
+                border-color: var(--accent-primary);
+            }
+        </style>
+    </th:block>
+</head>
+<body>
+<div id="pageContent">
+    <!-- Breadcrumb -->
+    <nav aria-label="breadcrumb" class="mb-2">
+        <ol class="breadcrumb small mb-0">
+            <li class="breadcrumb-item"><a th:href="@{/student/dashboard}">Tổng quan</a></li>
+            <li class="breadcrumb-item"><a th:href="@{/student/history}">Lịch sử làm bài</a></li>
+            <li class="breadcrumb-item active" aria-current="page">Sổ tay câu sai</li>
+        </ol>
+    </nav>
+
+    <!-- Editorial Masthead -->
+    <header class="editorial-page-head d-flex flex-wrap justify-content-between align-items-end gap-3">
+        <div>
+            <div class="editorial-kicker">Ôn tập từ bài đã nộp &bull; Khắc phục lỗ hổng</div>
+            <h1 class="editorial-page-title">Sổ tay câu sai &amp; Tự luyện lại</h1>
+            <p class="text-muted small mb-0">
+                Tổng hợp các câu trả lời chưa đúng hoặc bỏ trống từ những bài thi bạn đã nộp. Ôn theo danh sách, lật thẻ Flashcard hoặc làm lại để tự kiểm tra.
+            </p>
+        </div>
+        <div class="d-flex flex-wrap gap-2">
+            <a th:href="@{/student/exams}" class="btn btn-outline-ink btn-sm">
+                <i class="bi bi-journal-check" aria-hidden="true"></i>
+                <span>Kỳ thi đang mở</span>
+            </a>
+        </div>
+    </header>
+
+    <!-- Summary Ledger -->
+    <section class="ledger-strip mb-4" aria-label="Thống kê câu cần ôn">
+        <div class="ledger-cell">
+            <div class="ledger-cell-label">Tổng câu cần ôn</div>
+            <div class="ledger-cell-value" th:text="${mistakesSummary.totalUniqueWrongQuestions}">0</div>
+            <div class="ledger-cell-note">Câu hỏi chưa đạt trong bộ lọc</div>
+        </div>
+        <div class="ledger-cell">
+            <div class="ledger-cell-label">Chọn nhầm đáp án</div>
+            <div class="ledger-cell-value" style="color: var(--accent-vermilion);" th:text="${mistakesSummary.wrongChoiceQuestionsCount}">0</div>
+            <div class="ledger-cell-note">Đã chọn nhưng sai ở lần gần nhất</div>
+        </div>
+        <div class="ledger-cell">
+            <div class="ledger-cell-label">Chưa trả lời</div>
+            <div class="ledger-cell-value" th:text="${mistakesSummary.unansweredQuestionsCount}">0</div>
+            <div class="ledger-cell-note">Bỏ trống trong bài đã nộp</div>
+        </div>
+        <div class="ledger-cell">
+            <div class="ledger-cell-label">Tổng lượt sai</div>
+            <div class="ledger-cell-value text-primary" th:text="${mistakesSummary.totalWrongOccurrences}">0</div>
+            <div class="ledger-cell-note">Cộng dồn qua các lần thi</div>
+        </div>
+    </section>
+
+    <!-- Filter Bar -->
+    <section class="card mb-4">
+        <div class="card-body p-3">
+            <form th:action="@{/student/mistakes}" method="get" class="row g-3 align-items-end">
+                <div class="col-md-5">
+                    <label for="subjectFilter" class="form-label small fw-semibold mb-1">Môn học</label>
+                    <select id="subjectFilter" name="subjectId" class="form-select form-select-sm">
+                        <option value="">Tất cả môn học</option>
+                        <option th:each="sb : ${subjects}"
+                                th:value="${sb.id}"
+                                th:text="${sb.subjectCode + ' - ' + sb.subjectName}"
+                                th:selected="${selectedSubjectId != null && selectedSubjectId == sb.id}">CS201</option>
+                    </select>
+                </div>
+                <div class="col-md-4">
+                    <label for="difficultyFilter" class="form-label small fw-semibold mb-1">Mức độ khó</label>
+                    <select id="difficultyFilter" name="difficulty" class="form-select form-select-sm">
+                        <option value="">Tất cả mức độ</option>
+                        <option th:each="d : ${difficulties}"
+                                th:value="${d.name()}"
+                                th:text="${d.name() == 'EASY' ? 'Dễ' : (d.name() == 'MEDIUM' ? 'Trung bình' : 'Khó')}"
+                                th:selected="${selectedDifficulty != null && selectedDifficulty == d}">MEDIUM</option>
+                    </select>
+                </div>
+                <div class="col-md-3 d-flex gap-2">
+                    <button type="submit" class="btn btn-vermilion btn-sm flex-grow-1">
+                        <i class="bi bi-funnel" aria-hidden="true"></i>
+                        <span>Lọc câu sai</span>
+                    </button>
+                    <a th:href="@{/student/mistakes}" class="btn btn-outline-secondary btn-sm btn-icon"
+                       title="Đặt lại bộ lọc" aria-label="Đặt lại bộ lọc">
+                        <i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i>
+                    </a>
+                </div>
+            </form>
+        </div>
+    </section>
+
+    <!-- Empty State -->
+    <div th:if="${#lists.isEmpty(mistakesSummary.questions)}" class="card text-center py-5 px-3">
+        <div class="card-body">
+            <i class="bi bi-journal-check fs-1 d-block mb-2 text-success" aria-hidden="true"></i>
+            <h2 class="h5 font-serif fw-semibold">Chưa ghi nhận câu sai nào trong bộ lọc này</h2>
+            <p class="text-muted small mb-3 mx-auto" style="max-width: 460px;">
+                Các câu bạn chọn sai hoặc bỏ trống sau khi nộp bài thi sẽ tự động xuất hiện tại đây để bạn ôn tập lại.
+            </p>
+            <div class="d-flex justify-content-center flex-wrap gap-2">
+                <a th:href="@{/student/exams}" class="btn btn-vermilion btn-sm">Xem kỳ thi đang mở</a>
+                <a th:if="${selectedSubjectId != null or selectedDifficulty != null}" th:href="@{/student/mistakes}" class="btn btn-outline-ink btn-sm">
+                    Xóa bộ lọc
+                </a>
+            </div>
+        </div>
+    </div>
+
+    <!-- Main 3-Mode Review Workspace -->
+    <div th:unless="${#lists.isEmpty(mistakesSummary.questions)}">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+            <div class="mode-tabs" role="tablist" aria-label="Chế độ ôn tập">
+                <button type="button" class="mode-tab-btn" id="tabListBtn" role="tab" aria-selected="true" aria-controls="paneList" onclick="switchMode('list')">
+                    <i class="bi bi-list-ul" aria-hidden="true"></i>
+                    <span>Danh sách &amp; Giải thích</span>
+                </button>
+                <button type="button" class="mode-tab-btn" id="tabFlashBtn" role="tab" aria-selected="false" aria-controls="paneFlashcard" onclick="switchMode('flashcard')">
+                    <i class="bi bi-card-text" aria-hidden="true"></i>
+                    <span>Flashcard lật thẻ</span>
+                </button>
+                <button type="button" class="mode-tab-btn" id="tabDrillBtn" role="tab" aria-selected="false" aria-controls="paneDrill" onclick="switchMode('drill')">
+                    <i class="bi bi-pencil-square" aria-hidden="true"></i>
+                    <span>Tự làm lại</span>
+                </button>
+            </div>
+
+            <div id="masteredCounterWrap" class="small text-muted d-flex align-items-center gap-2">
+                <span>Đã đánh dấu nắm vững trong phiên: <strong id="masteredCountText" class="font-mono-num text-dark">0</strong></span>
+                <button type="button" id="resetMasteredBtn" class="btn btn-link btn-sm p-0 text-decoration-none d-none" onclick="resetMastered()">
+                    Hiện lại tất cả
+                </button>
+            </div>
+        </div>
+
+        <!-- MODE 1: LIST & EXPLANATION -->
+        <section id="paneList" role="tabpanel" aria-labelledby="tabListBtn" class="d-flex flex-column gap-3">
+            <article th:each="q, iter : ${mistakesSummary.questions}"
+                     class="mistake-card p-4"
+                     th:classappend="${!q.unansweredLastTime} ? 'is-wrong-choice' : ''"
+                     th:attr="data-question-id=${q.questionId}">
+                <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 pb-3 mb-3 border-bottom">
+                    <div class="d-flex flex-wrap align-items-center gap-2">
+                        <span class="font-mono-num small fw-bold px-2 py-1 text-white"
+                              style="background-color: var(--ink-dark); border-radius: 3px;"
+                              th:text="'#' + ${iter.count}">#1</span>
+                        <span class="font-mono-num small fw-semibold px-2 py-0 border"
+                              style="background-color: var(--bg-app); border-color: var(--border-color) !important;"
+                              th:text="${q.subjectCode}">CS201</span>
+                        <span class="small text-muted" th:if="${q.chapterNumber != null}"
+                              th:text="'Chương ' + ${q.chapterNumber} + ': ' + ${q.chapterTitle}">Chương 1</span>
+                    </div>
+
+                    <div class="d-flex flex-wrap align-items-center gap-2">
+                        <span th:if="${!q.unansweredLastTime}" class="role-pill role-pill-admin">Chọn sai</span>
+                        <span th:if="${q.unansweredLastTime}" class="badge bg-light text-secondary border">Chưa trả lời</span>
+                        <span class="font-mono-num badge bg-light text-dark border"
+                              th:text="'Sai ' + ${q.wrongCount} + ' lần'">Sai 1 lần</span>
+                        <span class="badge bg-light text-muted border"
+                              th:text="${q.difficultyLevel.name() == 'EASY' ? 'Dễ' : (q.difficultyLevel.name() == 'MEDIUM' ? 'Trung bình' : 'Khó')}">Trung bình</span>
+                    </div>
+                </div>
+
+                <h2 class="h6 fw-semibold mb-3" style="line-height: 1.6;" th:text="${q.content}">Nội dung câu hỏi?</h2>
+
+                <div class="d-flex flex-column gap-2 mb-3">
+                    <div th:each="opt : ${q.options}"
+                         class="mistake-opt-row"
+                         th:classappend="${opt.isCorrectOption} ? 'mistake-opt-correct' : (${opt.selectedByStudent} ? 'mistake-opt-wrong' : '')">
+                        <div>
+                            <strong class="font-mono-num me-2" th:text="${opt.optionLabel + '.'}">A.</strong>
+                            <span th:text="${opt.optionContent}">Nội dung phương án</span>
+                        </div>
+                        <div class="flex-shrink-0">
+                            <span th:if="${opt.isCorrectOption}" class="badge bg-success">Đáp án đúng</span>
+                            <span th:if="${opt.selectedByStudent && !opt.isCorrectOption}" class="badge bg-danger">Bạn đã chọn</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div th:if="${q.explanation != null && !#strings.isEmpty(q.explanation)}"
+                     class="p-3 border small mb-3"
+                     style="background-color: var(--bg-app); border-color: var(--border-color) !important;">
+                    <strong class="text-dark">Giải thích:</strong>
+                    <span class="text-secondary" th:text="${q.explanation}"></span>
+                </div>
+
+                <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 small text-muted">
+                    <div>
+                        Gần nhất từ đề: <strong class="text-dark" th:text="${q.lastExamTitle}">Đề thi</strong>
+                        <a th:href="@{/student/attempts/{id}/result(id=${q.lastAttemptId})}" class="ms-2 text-decoration-none fw-medium">
+                            Xem bài làm gốc
+                        </a>
+                    </div>
+                    <button type="button" class="btn btn-outline-secondary btn-sm"
+                            th:attr="onclick='markMastered(' + ${q.questionId} + ', this)'">
+                        <i class="bi bi-check2" aria-hidden="true"></i>
+                        <span>Đã nắm vững</span>
+                    </button>
+                </div>
+            </article>
+        </section>
+
+        <!-- MODE 2: FLASHCARD -->
+        <section id="paneFlashcard" role="tabpanel" aria-labelledby="tabFlashBtn" class="d-none">
+            <div class="row justify-content-center">
+                <div class="col-lg-9">
+                    <div class="flashcard-sheet">
+                        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 pb-3 mb-3 border-bottom">
+                            <div>
+                                <span id="fcMeta" class="font-mono-num small fw-semibold" style="color: var(--accent-vermilion);">CS201</span>
+                                <span id="fcReason" class="ms-2 badge bg-light text-dark border"></span>
+                            </div>
+                            <span id="fcCounter" class="font-mono-num small fw-bold text-dark">1 / 1</span>
+                        </div>
+
+                        <h2 id="fcQuestionText" class="h5 font-serif fw-semibold mb-4" style="line-height: 1.55;"></h2>
+
+                        <div id="fcFrontOptions" class="d-flex flex-column gap-2 mb-4"></div>
+
+                        <div id="fcAnswerBox" class="p-3 border mb-4 d-none" style="background-color: #ECFDF5; border-color: #6EE7B7 !important;">
+                            <div class="fw-bold text-success mb-1" id="fcCorrectSummary"></div>
+                            <div class="small text-dark" id="fcExplanation"></div>
+                        </div>
+
+                        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 pt-3 border-top">
+                            <div class="d-flex gap-2">
+                                <button type="button" class="btn btn-outline-ink btn-sm" id="fcPrevBtn" onclick="moveFlashcard(-1)">
+                                    <i class="bi bi-arrow-left" aria-hidden="true"></i>
+                                    <span>Thẻ trước</span>
+                                </button>
+                                <button type="button" class="btn btn-outline-ink btn-sm" id="fcNextBtn" onclick="moveFlashcard(1)">
+                                    <span>Thẻ tiếp</span>
+                                    <i class="bi bi-arrow-right" aria-hidden="true"></i>
+                                </button>
+                            </div>
+                            <button type="button" class="btn btn-vermilion btn-sm px-4" id="fcFlipBtn" onclick="toggleFlashcardAnswer()">
+                                Lật xem đáp án (Space)
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- MODE 3: SELF DRILL RE-TEST -->
+        <section id="paneDrill" role="tabpanel" aria-labelledby="tabDrillBtn" class="d-none">
+            <div class="card p-3 mb-3 d-flex flex-wrap flex-row justify-content-between align-items-center gap-3">
+                <div>
+                    <h2 class="h6 fw-bold mb-0">Bài tự luyện từ sổ tay câu sai</h2>
+                    <small class="text-muted">Chọn đáp án mới cho tối đa 10 câu ưu tiên hàng đầu rồi bấm chấm điểm tại chỗ (không ghi đè điểm thi).</small>
+                </div>
+                <div class="d-flex gap-2">
+                    <button type="button" class="btn btn-outline-ink btn-sm" onclick="buildDrillQuestions()">
+                        <i class="bi bi-arrow-repeat" aria-hidden="true"></i>
+                        <span>Làm mới đề luyện</span>
+                    </button>
+                    <button type="button" id="drillGradeBtn" class="btn btn-vermilion btn-sm px-3" onclick="gradeDrill()">
+                        <i class="bi bi-check2-circle" aria-hidden="true"></i>
+                        <span>Chấm bài tự luyện</span>
+                    </button>
+                </div>
+            </div>
+
+            <div id="drillResultBanner" class="alert d-none mb-3 fw-semibold small" role="status"></div>
+            <div id="drillQuestionsContainer" class="d-flex flex-column gap-3"></div>
+        </section>
+    </div>
+</div>
+
+<th:block id="pageScripts">
+    <script th:inline="javascript">
+        const allMistakes = /*[[${mistakesSummary.questions}]]*/ [];
+        let activeMode = 'list';
+        let flashIndex = 0;
+        let flashRevealed = false;
+        let drillSet = [];
+        const masteredIds = new Set();
+
+        function switchMode(mode) {
+            activeMode = mode;
+            const modes = {
+                list: { tab: 'tabListBtn', pane: 'paneList' },
+                flashcard: { tab: 'tabFlashBtn', pane: 'paneFlashcard' },
+                drill: { tab: 'tabDrillBtn', pane: 'paneDrill' }
+            };
+            Object.entries(modes).forEach(([key, ids]) => {
+                const tabEl = document.getElementById(ids.tab);
+                const paneEl = document.getElementById(ids.pane);
+                if (!tabEl || !paneEl) return;
+                const isActive = key === mode;
+                tabEl.setAttribute('aria-selected', String(isActive));
+                paneEl.classList.toggle('d-none', !isActive);
+            });
+
+            if (mode === 'flashcard') {
+                renderFlashcard();
+            } else if (mode === 'drill' && drillSet.length === 0) {
+                buildDrillQuestions();
+            }
+        }
+
+        function getActiveMistakes() {
+            const remaining = allMistakes.filter(q => !masteredIds.has(q.questionId));
+            return remaining.length > 0 ? remaining : allMistakes;
+        }
+
+        function markMastered(questionId, btn) {
+            masteredIds.add(questionId);
+            const card = btn.closest('.mistake-card');
+            if (card) card.classList.add('d-none');
+            updateMasteredCounter();
+        }
+
+        function resetMastered() {
+            masteredIds.clear();
+            document.querySelectorAll('.mistake-card').forEach(c => c.classList.remove('d-none'));
+            updateMasteredCounter();
+            if (activeMode === 'flashcard') renderFlashcard();
+        }
+
+        function updateMasteredCounter() {
+            const countEl = document.getElementById('masteredCountText');
+            const resetBtn = document.getElementById('resetMasteredBtn');
+            if (countEl) countEl.textContent = masteredIds.size;
+            if (resetBtn) resetBtn.classList.toggle('d-none', masteredIds.size === 0);
+        }
+
+        function renderFlashcard() {
+            const list = getActiveMistakes();
+            if (list.length === 0) return;
+            if (flashIndex >= list.length) flashIndex = 0;
+            if (flashIndex < 0) flashIndex = list.length - 1;
+
+            const q = list[flashIndex];
+            flashRevealed = false;
+
+            document.getElementById('fcMeta').textContent =
+                (q.subjectCode || '') + (q.chapterNumber ? ' • Chương ' + q.chapterNumber : '');
+            document.getElementById('fcReason').textContent =
+                q.unansweredLastTime ? 'Chưa trả lời' : ('Chọn sai (' + q.wrongCount + ' lần)');
+            document.getElementById('fcCounter').textContent = (flashIndex + 1) + ' / ' + list.length;
+            document.getElementById('fcQuestionText').textContent = q.content || '';
+
+            const optsEl = document.getElementById('fcFrontOptions');
+            optsEl.innerHTML = '';
+            (q.options || []).forEach(opt => {
+                const row = document.createElement('div');
+                row.className = 'mistake-opt-row';
+                const left = document.createElement('div');
+                const label = document.createElement('strong');
+                label.className = 'font-mono-num me-2';
+                label.textContent = (opt.optionLabel || '') + '.';
+                const txt = document.createElement('span');
+                txt.textContent = opt.optionContent || '';
+                left.appendChild(label);
+                left.appendChild(txt);
+                row.appendChild(left);
+                optsEl.appendChild(row);
+            });
+
+            const correctOpts = (q.options || [])
+                .filter(o => o.correctOption || o.isCorrectOption)
+                .map(o => o.optionLabel + '. ' + o.optionContent);
+            document.getElementById('fcCorrectSummary').textContent = 'Đáp án đúng: ' + correctOpts.join(' | ');
+            document.getElementById('fcExplanation').textContent = q.explanation || 'Chưa có giải thích kèm theo.';
+
+            document.getElementById('fcAnswerBox').classList.add('d-none');
+            document.getElementById('fcFlipBtn').textContent = 'Lật xem đáp án (Space)';
+        }
+
+        function toggleFlashcardAnswer() {
+            flashRevealed = !flashRevealed;
+            document.getElementById('fcAnswerBox').classList.toggle('d-none', !flashRevealed);
+            document.getElementById('fcFlipBtn').textContent = flashRevealed ? 'Ẩn đáp án (Space)' : 'Lật xem đáp án (Space)';
+        }
+
+        function moveFlashcard(delta) {
+            const list = getActiveMistakes();
+            if (list.length === 0) return;
+            flashIndex = (flashIndex + delta + list.length) % list.length;
+            renderFlashcard();
+        }
+
+        document.addEventListener('keydown', function (e) {
+            if (activeMode !== 'flashcard') return;
+            const tag = document.activeElement ? document.activeElement.tagName : '';
+            if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+            if (e.code === 'Space') {
+                e.preventDefault();
+                toggleFlashcardAnswer();
+            } else if (e.code === 'ArrowRight') {
+                e.preventDefault();
+                moveFlashcard(1);
+            } else if (e.code === 'ArrowLeft') {
+                e.preventDefault();
+                moveFlashcard(-1);
+            }
+        });
+
+        function buildDrillQuestions() {
+            const pool = [...getActiveMistakes()];
+            drillSet = pool.slice(0, 10);
+
+            const banner = document.getElementById('drillResultBanner');
+            banner.classList.add('d-none');
+
+            const container = document.getElementById('drillQuestionsContainer');
+            container.innerHTML = '';
+
+            drillSet.forEach((q, idx) => {
+                const isMulti = q.questionType === 'MULTIPLE_CHOICE';
+                const inputType = isMulti ? 'checkbox' : 'radio';
+
+                const card = document.createElement('div');
+                card.className = 'mistake-card p-4';
+                card.id = 'drillCard_' + idx;
+
+                const header = document.createElement('div');
+                header.className = 'd-flex justify-content-between align-items-center mb-2';
+                header.innerHTML = `<span class="font-mono-num small fw-bold">Câu ${idx + 1} &bull; ${escapeHtml(q.subjectCode || '')}</span>` +
+                    `<span class="badge bg-light text-dark border">${isMulti ? 'Nhiều đáp án' : '1 đáp án'}</span>`;
+                card.appendChild(header);
+
+                const title = document.createElement('h3');
+                title.className = 'h6 fw-semibold mb-3';
+                title.textContent = q.content || '';
+                card.appendChild(title);
+
+                const optWrap = document.createElement('div');
+                optWrap.className = 'd-flex flex-column gap-2';
+
+                (q.options || []).forEach(opt => {
+                    const label = document.createElement('label');
+                    label.className = 'drill-opt-item';
+
+                    const input = document.createElement('input');
+                    input.type = inputType;
+                    input.className = 'form-check-input mt-1';
+                    input.name = 'drillQ_' + idx;
+                    input.value = String(opt.optionId);
+
+                    const textSpan = document.createElement('span');
+                    textSpan.innerHTML = `<strong class="font-mono-num me-1">${escapeHtml(opt.optionLabel || '')}.</strong>`;
+                    const contentSpan = document.createElement('span');
+                    contentSpan.textContent = opt.optionContent || '';
+                    textSpan.appendChild(contentSpan);
+
+                    label.appendChild(input);
+                    label.appendChild(textSpan);
+                    optWrap.appendChild(label);
+                });
+
+                card.appendChild(optWrap);
+
+                const fb = document.createElement('div');
+                fb.id = 'drillFeedback_' + idx;
+                fb.className = 'mt-3 p-3 border small d-none';
+                card.appendChild(fb);
+
+                container.appendChild(card);
+            });
+        }
+
+        function gradeDrill() {
+            if (drillSet.length === 0) return;
+            let correctCount = 0;
+
+            drillSet.forEach((q, idx) => {
+                const checkedIds = Array.from(document.querySelectorAll(`input[name="drillQ_${idx}"]:checked`))
+                    .map(el => Number(el.value))
+                    .sort((a, b) => a - b);
+
+                const correctIds = (q.options || [])
+                    .filter(o => o.correctOption || o.isCorrectOption)
+                    .map(o => Number(o.optionId))
+                    .sort((a, b) => a - b);
+
+                const isRight = checkedIds.length > 0 &&
+                    checkedIds.length === correctIds.length &&
+                    checkedIds.every((val, i) => val === correctIds[i]);
+
+                if (isRight) correctCount++;
+
+                const fb = document.getElementById('drillFeedback_' + idx);
+                fb.classList.remove('d-none');
+                if (isRight) {
+                    fb.style.backgroundColor = '#ECFDF5';
+                    fb.style.borderColor = '#6EE7B7';
+                    fb.innerHTML = `<div class="fw-bold text-success mb-1">Chính xác.</div>` +
+                        `<div class="text-dark">${escapeHtml(q.explanation || '')}</div>`;
+                } else {
+                    const correctLabels = (q.options || [])
+                        .filter(o => o.correctOption || o.isCorrectOption)
+                        .map(o => o.optionLabel + '. ' + o.optionContent)
+                        .join(' | ');
+                    fb.style.backgroundColor = '#FEF2F2';
+                    fb.style.borderColor = '#FCA5A5';
+                    fb.innerHTML = `<div class="fw-bold text-danger mb-1">Chưa đúng. Đáp án đúng: ${escapeHtml(correctLabels)}</div>` +
+                        `<div class="text-dark">${escapeHtml(q.explanation || '')}</div>`;
+                }
+            });
+
+            const banner = document.getElementById('drillResultBanner');
+            banner.classList.remove('d-none', 'alert-success', 'alert-warning');
+            banner.classList.add(correctCount === drillSet.length ? 'alert-success' : 'alert-warning');
+            banner.textContent = `Kết quả tự luyện: Đúng ${correctCount} / ${drillSet.length} câu.`;
+        }
+
+        function escapeHtml(text) {
+            if (!text) return '';
+            return String(text)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#039;');
+        }
+    </script>
+</th:block>
+</body>
+</html>

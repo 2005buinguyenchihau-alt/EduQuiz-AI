@@ -1,0 +1,442 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{fragments/layout :: shell('Cài đặt AI', 'admin-settings', 'Cài đặt AI', ~{::#pageContent}, null, ~{::#pageScripts})}">
+<body>
+<div id="pageContent">
+    <div class="row justify-content-center">
+        <div class="col-xl-9 col-lg-10">
+            <!-- Breadcrumb -->
+            <nav aria-label="breadcrumb" class="mb-3">
+                <ol class="breadcrumb small">
+                    <li class="breadcrumb-item"><a th:href="@{/admin/dashboard}">Tổng quan</a></li>
+                    <li class="breadcrumb-item active" aria-current="page">Cài đặt AI</li>
+                </ol>
+            </nav>
+
+            <!-- Flash Messages -->
+            <div th:if="${successMessage}" class="alert alert-success alert-dismissible fade show mb-4" role="alert">
+                <i class="bi bi-check-circle-fill me-2"></i>
+                <span th:text="${successMessage}"></span>
+                <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+            </div>
+            <div th:if="${errorMessage}" class="alert alert-danger alert-dismissible fade show mb-4" role="alert">
+                <i class="bi bi-exclamation-triangle-fill me-2"></i>
+                <span th:text="${errorMessage}"></span>
+                <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+            </div>
+
+            <!-- Trạng thái cấu hình hiện tại -->
+            <div class="card mb-4">
+                <div class="card-header py-3 px-4 d-flex justify-content-between align-items-center flex-wrap gap-2">
+                    <h5 class="fw-bold mb-0">
+                        <i class="bi bi-cpu text-primary me-2"></i>Trạng thái kết nối AI
+                    </h5>
+                    <span th:if="${aiConfigured}" class="badge bg-success-subtle text-success border border-success-subtle px-3 py-2">
+                        <i class="bi bi-check-circle-fill me-1"></i>Đã kích hoạt
+                    </span>
+                    <span th:if="${!aiConfigured}" class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle px-3 py-2">
+                        <i class="bi bi-exclamation-circle-fill me-1"></i>Chưa kích hoạt
+                    </span>
+                </div>
+                <div class="card-body px-4 py-3">
+                    <div class="row g-3 small">
+                        <div class="col-md-3">
+                            <div class="text-muted mb-1">Nhà cung cấp (Provider)</div>
+                            <div class="fw-semibold font-mono-num" th:text="${currentProvider ?: 'GEMINI'}">GEMINI</div>
+                        </div>
+                        <div class="col-md-3">
+                            <div class="text-muted mb-1">API Key hiện tại (đã che)</div>
+                            <div class="fw-semibold font-mono-num"
+                                 th:text="${maskedApiKey != null ? maskedApiKey : ((currentProvider == 'OLLAMA') ? 'Không cần Key' : 'Chưa cấu hình')}">
+                                Chưa cấu hình
+                            </div>
+                        </div>
+                        <div class="col-md-3">
+                            <div class="text-muted mb-1">Model đang sử dụng</div>
+                            <div class="fw-semibold font-mono-num" th:text="${currentModel}">gemini-2.5-flash</div>
+                        </div>
+                        <div class="col-md-3">
+                            <div class="text-muted mb-1">Nguồn nạp cấu hình</div>
+                            <div class="fw-semibold" th:text="${keySource}">Chưa cấu hình</div>
+                            <div th:if="${lastUpdatedAt != null}" class="text-muted mt-1" style="font-size: 0.75rem;">
+                                Cập nhật lúc: <span th:text="${#temporals.format(lastUpdatedAt, 'dd/MM/yyyy HH:mm:ss')}"></span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Form cấu hình Multi-Provider AI -->
+            <div class="card">
+                <div class="card-header py-3 px-4">
+                    <h5 class="fw-bold mb-0">
+                        <i class="bi bi-sliders text-primary me-2"></i>Cấu hình Nhà cung cấp, API Key &amp; Model
+                    </h5>
+                </div>
+                <div class="card-body p-4">
+                    <!-- Chọn nhanh Provider -->
+                    <div class="mb-4">
+                        <div class="form-label small fw-semibold text-dark mb-2">
+                            Chọn nhanh dịch vụ AI (hỗ trợ Gemini tự fallback 503 + Groq + OpenRouter + Ollama Local):
+                        </div>
+                        <div class="row g-2" id="providerPresetGroup">
+                            <div class="col-6 col-md-3">
+                                <button type="button" class="demo-role-btn w-100 h-100 provider-preset-btn" data-provider="GEMINI">
+                                    <div class="fw-semibold small text-dark">Google Gemini</div>
+                                    <div class="text-muted" style="font-size: 0.72rem;">Tự đổi model nếu 503</div>
+                                </button>
+                            </div>
+                            <div class="col-6 col-md-3">
+                                <button type="button" class="demo-role-btn w-100 h-100 provider-preset-btn" data-provider="GROQ">
+                                    <div class="fw-semibold small text-dark">Groq Cloud</div>
+                                    <div class="text-muted" style="font-size: 0.72rem;">Miễn phí, cực nhanh</div>
+                                </button>
+                            </div>
+                            <div class="col-6 col-md-3">
+                                <button type="button" class="demo-role-btn w-100 h-100 provider-preset-btn" data-provider="OPENROUTER">
+                                    <div class="fw-semibold small text-dark">OpenRouter</div>
+                                    <div class="text-muted" style="font-size: 0.72rem;">Nhiều model free</div>
+                                </button>
+                            </div>
+                            <div class="col-6 col-md-3">
+                                <button type="button" class="demo-role-btn w-100 h-100 provider-preset-btn" data-provider="OLLAMA">
+                                    <div class="fw-semibold small text-dark">Ollama Local</div>
+                                    <div class="text-muted" style="font-size: 0.72rem;">Không cần API Key</div>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <form th:action="@{/admin/settings/ai}" method="post" id="aiSettingsForm">
+                        <input type="hidden" id="aiProviderInput" name="provider" th:value="${currentProvider ?: 'GEMINI'}">
+
+                        <div class="row g-3 mb-3">
+                            <div class="col-md-6">
+                                <label for="geminiModelInput" class="form-label small fw-medium text-muted">
+                                    Tên Model AI <span class="text-danger">*</span>
+                                </label>
+                                <div class="input-group">
+                                    <input type="text"
+                                           id="geminiModelInput"
+                                           name="model"
+                                           class="form-control font-mono-num"
+                                           list="geminiModelSuggestions"
+                                           th:value="${currentModel}"
+                                           placeholder="gemini-2.5-flash"
+                                           required>
+                                    <button type="button" id="fetchModelsBtn" class="btn btn-outline-secondary btn-sm px-2"
+                                            title="Lấy danh sách model thực tế đang hỗ trợ từ Key/Server">
+                                        <i class="bi bi-arrow-repeat me-1"></i>Lấy model
+                                    </button>
+                                </div>
+                                <datalist id="geminiModelSuggestions">
+                                    <option value="gemini-2.5-flash"></option>
+                                    <option value="gemini-2.5-flash-lite"></option>
+                                    <option value="llama-3.3-70b-versatile"></option>
+                                    <option value="meta-llama/llama-3.3-70b-instruct:free"></option>
+                                    <option value="qwen2.5:7b"></option>
+                                    <option value="llama3.2"></option>
+                                </datalist>
+                                <div id="fetchedModelsWrap" class="d-none mt-2 d-flex flex-wrap gap-1"></div>
+                            </div>
+
+                            <div class="col-md-6">
+                                <label for="aiBaseUrlInput" class="form-label small fw-medium text-muted">
+                                    Endpoint Base URL
+                                </label>
+                                <input type="text"
+                                       id="aiBaseUrlInput"
+                                       name="baseUrl"
+                                       class="form-control font-mono-num"
+                                       th:value="${currentBaseUrl ?: 'https://generativelanguage.googleapis.com/v1beta/models'}"
+                                       placeholder="https://api.groq.com/openai/v1">
+                            </div>
+                        </div>
+
+                        <div class="mb-3">
+                            <label for="geminiApiKeyInput" class="form-label small fw-medium text-muted">
+                                API Key
+                                <span id="apiKeyRequiredMark" class="text-danger" th:if="${!aiConfigured}">*</span>
+                                <span id="apiKeyOptionalHint" class="text-success small ms-1 d-none">(Không bắt buộc khi dùng Ollama Local)</span>
+                            </label>
+                            <div class="input-group">
+                                <input type="password"
+                                       id="geminiApiKeyInput"
+                                       name="apiKey"
+                                       class="form-control font-mono-num"
+                                       autocomplete="new-password"
+                                       placeholder="Dán API Key mới (AIza..., gsk_..., sk-or-...)">
+                                <button class="btn btn-outline-secondary" type="button" id="toggleKeyVisibilityBtn"
+                                        title="Hiện/Ẩn API Key vừa nhập">
+                                    <i class="bi bi-eye" id="toggleKeyVisibilityIcon"></i>
+                                </button>
+                            </div>
+                            <div class="form-text text-muted small">
+                                Cấu hình được lưu vào bảng <code>system_settings</code> và áp dụng ngay lập tức cho
+                                <strong>Trợ lý EduQuiz AI</strong> và <strong>Số hóa PDF bằng AI</strong>.
+                                <span th:if="${aiConfigured}">Để trống ô Key nếu chỉ muốn đổi Provider / Model.</span>
+                            </div>
+                        </div>
+
+                        <!-- Kết quả kiểm tra kết nối trực tiếp -->
+                        <div id="connectionTestResult" class="mb-3 d-none" role="status" aria-live="polite"></div>
+
+                        <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 pt-3 border-top">
+                            <div>
+                                <button type="button" id="testConnectionBtn" class="btn btn-outline-primary btn-sm px-3 fw-medium">
+                                    <i class="bi bi-plug me-1"></i>Kiểm tra kết nối
+                                </button>
+                            </div>
+                            <div class="d-flex gap-2">
+                                <button type="submit" class="btn btn-coral btn-sm px-4 fw-medium">
+                                    <i class="bi bi-check2-circle me-1"></i>Lưu cấu hình AI
+                                </button>
+                            </div>
+                        </div>
+                    </form>
+
+                    <!-- Nút xóa key lưu trong DB nếu có -->
+                    <div th:if="${hasDatabaseKey}" class="mt-3 pt-3 border-top d-flex justify-content-between align-items-center flex-wrap gap-2">
+                        <span class="small text-muted">
+                            Muốn xóa API Key đã lưu trong CSDL để dùng lại cấu hình <code>.env</code> hoặc biến môi trường?
+                        </span>
+                        <form th:action="@{/admin/settings/ai/clear}" method="post" class="m-0"
+                              onsubmit="return confirm('Bạn có chắc muốn xóa API Key đang lưu trong cơ sở dữ liệu?');">
+                            <button type="submit" class="btn btn-outline-danger btn-sm">
+                                <i class="bi bi-trash me-1"></i>Xóa key khỏi CSDL
+                            </button>
+                        </form>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<th:block id="pageScripts">
+    <script>
+        (function () {
+            const PRESETS = {
+                GEMINI: {
+                    baseUrl: 'https://generativelanguage.googleapis.com/v1beta/models',
+                    model: 'gemini-2.5-flash',
+                    placeholder: 'Dán Google Gemini API Key (AIza... hoặc AQ...)',
+                    optionalKey: false
+                },
+                GROQ: {
+                    baseUrl: 'https://api.groq.com/openai/v1',
+                    model: 'llama-3.3-70b-versatile',
+                    placeholder: 'Dán Groq API Key (bắt đầu bằng gsk_...)',
+                    optionalKey: false
+                },
+                OPENROUTER: {
+                    baseUrl: 'https://openrouter.ai/api/v1',
+                    model: 'meta-llama/llama-3.3-70b-instruct:free',
+                    placeholder: 'Dán OpenRouter API Key (bắt đầu bằng sk-or-...)',
+                    optionalKey: false
+                },
+                OLLAMA: {
+                    baseUrl: 'http://localhost:11434/v1',
+                    model: 'qwen2.5:7b',
+                    placeholder: 'Không cần API Key cho Ollama chạy trên máy',
+                    optionalKey: true
+                }
+            };
+
+            const providerInput = document.getElementById('aiProviderInput');
+            const baseUrlInput = document.getElementById('aiBaseUrlInput');
+            const keyInput = document.getElementById('geminiApiKeyInput');
+            const modelInput = document.getElementById('geminiModelInput');
+            const toggleBtn = document.getElementById('toggleKeyVisibilityBtn');
+            const toggleIcon = document.getElementById('toggleKeyVisibilityIcon');
+            const testBtn = document.getElementById('testConnectionBtn');
+            const fetchModelsBtn = document.getElementById('fetchModelsBtn');
+            const fetchedModelsWrap = document.getElementById('fetchedModelsWrap');
+            const modelDatalist = document.getElementById('geminiModelSuggestions');
+            const resultBox = document.getElementById('connectionTestResult');
+            const optionalHint = document.getElementById('apiKeyOptionalHint');
+            const requiredMark = document.getElementById('apiKeyRequiredMark');
+            const presetBtns = document.querySelectorAll('.provider-preset-btn');
+
+            function highlightActivePreset(activeProvider) {
+                presetBtns.forEach(function (btn) {
+                    const isMatch = btn.getAttribute('data-provider') === activeProvider;
+                    btn.style.borderColor = isMatch ? 'var(--accent-primary)' : '';
+                    btn.style.backgroundColor = isMatch ? 'var(--accent-soft)' : '';
+                });
+                const isOllama = activeProvider === 'OLLAMA';
+                if (optionalHint) optionalHint.classList.toggle('d-none', !isOllama);
+                if (requiredMark) requiredMark.classList.toggle('d-none', isOllama);
+            }
+
+            if (providerInput) {
+                highlightActivePreset(providerInput.value || 'GEMINI');
+            }
+
+            presetBtns.forEach(function (btn) {
+                btn.addEventListener('click', function () {
+                    const p = btn.getAttribute('data-provider');
+                    const cfg = PRESETS[p];
+                    if (!cfg) return;
+                    if (providerInput) providerInput.value = p;
+                    if (baseUrlInput) baseUrlInput.value = cfg.baseUrl;
+                    if (modelInput) modelInput.value = cfg.model;
+                    if (keyInput) keyInput.placeholder = cfg.placeholder;
+                    highlightActivePreset(p);
+                });
+            });
+
+            if (toggleBtn && keyInput) {
+                toggleBtn.addEventListener('click', function () {
+                    const isHidden = keyInput.type === 'password';
+                    keyInput.type = isHidden ? 'text' : 'password';
+                    toggleIcon.className = isHidden ? 'bi bi-eye-slash' : 'bi bi-eye';
+                });
+            }
+
+            function renderTestResult(isSuccess, titleText, detailText) {
+                resultBox.className = 'alert mb-3 ' + (isSuccess ? 'alert-success' : 'alert-danger');
+                resultBox.textContent = '';
+
+                const header = document.createElement('div');
+                header.className = 'fw-semibold d-flex align-items-center gap-2';
+                const icon = document.createElement('i');
+                icon.className = isSuccess ? 'bi bi-check-circle-fill' : 'bi bi-exclamation-octagon-fill';
+                const titleSpan = document.createElement('span');
+                titleSpan.textContent = titleText;
+                header.appendChild(icon);
+                header.appendChild(titleSpan);
+                resultBox.appendChild(header);
+
+                if (detailText) {
+                    const detailDiv = document.createElement('div');
+                    detailDiv.className = 'small mt-1';
+                    detailDiv.textContent = detailText;
+                    resultBox.appendChild(detailDiv);
+                }
+            }
+
+            if (fetchModelsBtn) {
+                fetchModelsBtn.addEventListener('click', async function () {
+                    const originalHtml = fetchModelsBtn.innerHTML;
+                    fetchModelsBtn.disabled = true;
+                    fetchModelsBtn.innerHTML = '<span class="spinner-border spinner-border-sm"></span>';
+
+                    const csrfToken = document.querySelector('meta[name="_csrf"]')?.getAttribute('content');
+                    const csrfHeader = document.querySelector('meta[name="_csrf_header"]')?.getAttribute('content');
+                    const headers = { 'Content-Type': 'application/json' };
+                    if (csrfToken && csrfHeader) headers[csrfHeader] = csrfToken;
+
+                    try {
+                        const response = await fetch('/api/admin/settings/ai/models', {
+                            method: 'POST',
+                            headers: headers,
+                            body: JSON.stringify({
+                                provider: providerInput ? providerInput.value.trim() : '',
+                                apiKey: keyInput ? keyInput.value.trim() : '',
+                                baseUrl: baseUrlInput ? baseUrlInput.value.trim() : ''
+                            })
+                        });
+                        const data = await response.json().catch(() => null);
+                        if (!response.ok || !data || !data.success) {
+                            renderTestResult(false, 'Không tải được danh sách model',
+                                (data && data.message) ? data.message : 'Vui lòng kiểm tra lại API Key hoặc Base URL.');
+                            return;
+                        }
+                        const models = Array.isArray(data.models) ? data.models : [];
+                        if (modelDatalist && models.length > 0) {
+                            modelDatalist.innerHTML = '';
+                            models.forEach(function (m) {
+                                const opt = document.createElement('option');
+                                opt.value = m;
+                                modelDatalist.appendChild(opt);
+                            });
+                        }
+                        if (fetchedModelsWrap) {
+                            fetchedModelsWrap.innerHTML = '';
+                            fetchedModelsWrap.classList.remove('d-none');
+                            models.slice(0, 10).forEach(function (m) {
+                                const chip = document.createElement('button');
+                                chip.type = 'button';
+                                chip.className = 'ai-chip-btn font-mono-num';
+                                chip.textContent = m;
+                                chip.addEventListener('click', function () {
+                                    if (modelInput) modelInput.value = m;
+                                });
+                                fetchedModelsWrap.appendChild(chip);
+                            });
+                        }
+                        renderTestResult(true, 'Đã tải ' + models.length + ' model khả dụng từ API',
+                            'Bấm vào một chip model bên dưới ô Tên Model AI để chọn nhanh.');
+                    } catch (err) {
+                        renderTestResult(false, 'Lỗi mạng khi tải danh sách model', 'Vui lòng thử lại.');
+                    } finally {
+                        fetchModelsBtn.disabled = false;
+                        fetchModelsBtn.innerHTML = originalHtml;
+                    }
+                });
+            }
+
+            if (testBtn) {
+                testBtn.addEventListener('click', async function () {
+                    const originalHtml = testBtn.innerHTML;
+                    testBtn.disabled = true;
+                    testBtn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Đang kiểm tra...';
+
+                    resultBox.className = 'alert alert-info mb-3';
+                    resultBox.textContent = 'Đang gửi yêu cầu kiểm tra kết nối tới máy chủ AI...';
+
+                    const csrfToken = document.querySelector('meta[name="_csrf"]')?.getAttribute('content');
+                    const csrfHeader = document.querySelector('meta[name="_csrf_header"]')?.getAttribute('content');
+
+                    const headers = { 'Content-Type': 'application/json' };
+                    if (csrfToken && csrfHeader) {
+                        headers[csrfHeader] = csrfToken;
+                    }
+
+                    try {
+                        const response = await fetch('/api/admin/settings/ai/test', {
+                            method: 'POST',
+                            headers: headers,
+                            body: JSON.stringify({
+                                provider: providerInput ? providerInput.value.trim() : '',
+                                apiKey: keyInput ? keyInput.value.trim() : '',
+                                model: modelInput ? modelInput.value.trim() : '',
+                                baseUrl: baseUrlInput ? baseUrlInput.value.trim() : ''
+                            })
+                        });
+
+                        const data = await response.json().catch(() => null);
+                        if (!response.ok || !data) {
+                            renderTestResult(false, 'Kiểm tra thất bại (HTTP ' + response.status + ')',
+                                'Không thể thực hiện kiểm tra kết nối từ máy chủ.');
+                            return;
+                        }
+
+                        if (data.success) {
+                            renderTestResult(
+                                true,
+                                data.message || 'Kết nối AI API thành công!',
+                                'Model: ' + (data.model || '') + ' • Độ trễ: ' + data.latencyMs + ' ms • Phản hồi thử: "' + (data.reply || 'OK') + '"'
+                            );
+                        } else {
+                            renderTestResult(
+                                false,
+                                'Kết nối thất bại (Mã HTTP ' + data.statusCode + ')',
+                                data.message || 'Vui lòng kiểm tra lại cấu hình Provider, API Key hoặc Model.'
+                            );
+                        }
+                    } catch (err) {
+                        renderTestResult(false, 'Lỗi mạng khi gọi máy chủ',
+                            'Không thể gửi yêu cầu kiểm tra kết nối. Vui lòng thử lại.');
+                    } finally {
+                        testBtn.disabled = false;
+                        testBtn.innerHTML = originalHtml;
+                    }
+                });
+            }
+        })();
+    </script>
+</th:block>
+</body>
+</html>

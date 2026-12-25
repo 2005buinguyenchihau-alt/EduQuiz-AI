@@ -1,149 +1,160 @@
 <!DOCTYPE html>
-<html lang="vi" xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Teacher Dashboard - EduQuiz AI</title>
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
-    <link rel="stylesheet" th:href="@{/css/main.css}">
-</head>
-<body class="bg-light d-flex flex-column min-vh-100">
-
-    <!-- Top Navbar -->
-    <nav class="navbar navbar-expand-lg navbar-dark bg-primary shadow-sm">
-        <div class="container">
-            <a class="navbar-brand d-flex align-items-center fw-bold" th:href="@{/teacher/dashboard}">
-                <i class="bi bi-mortarboard-fill me-2 fs-4"></i> EduQuiz AI &bull; Cổng Giảng Viên
-            </a>
-            <div class="d-flex align-items-center gap-3">
-                <span class="text-white small">
-                    <i class="bi bi-person-circle me-1"></i>
-                    <strong th:text="${teacherName}">ThS. Nguyễn Văn Giảng</strong>
-                    <span class="badge bg-white text-primary ms-1">GIẢNG VIÊN</span>
-                </span>
-                <form th:action="@{/logout}" method="post" class="m-0">
-                    <button type="submit" class="btn btn-outline-light btn-sm">
-                        <i class="bi bi-box-arrow-right me-1"></i> Đăng xuất
-                    </button>
-                </form>
-            </div>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{fragments/layout :: shell('Bảng điều khiển Giảng viên', 'teacher-dashboard', 'Cổng Giảng Viên', ~{::#pageContent}, null, null)}">
+<body>
+<div id="pageContent">
+    <!-- Editorial Masthead -->
+    <header class="editorial-page-head d-flex flex-wrap justify-content-between align-items-end gap-3">
+        <div>
+            <div class="editorial-kicker">Cổng Giảng viên &bull; Biên soạn &amp; Khảo thí</div>
+            <h1 class="editorial-page-title">Xin chào, <span th:text="${teacherName}">Giảng viên</span></h1>
+            <p class="text-muted small mb-0">Quản lý môn học, số hóa câu hỏi từ giáo trình PDF, đóng gói đề thi và theo dõi phổ điểm.</p>
         </div>
-    </nav>
+        <div class="d-flex flex-wrap gap-2">
+            <a th:href="@{/teacher/ai-generator}" class="btn btn-vermilion btn-sm px-3">
+                <i class="bi bi-file-earmark-pdf" aria-hidden="true"></i>
+                <span>Số hóa PDF bằng AI</span>
+            </a>
+            <a th:href="@{/teacher/exams/create}" class="btn btn-outline-ink btn-sm px-3">
+                <i class="bi bi-plus-lg" aria-hidden="true"></i>
+                <span>Tạo đề thi mới</span>
+            </a>
+        </div>
+    </header>
 
-    <!-- Main Content -->
-    <main class="container py-4 flex-grow-1">
-        <div class="d-flex justify-content-between align-items-center mb-4">
+    <!-- Hairline Summary Ledger -->
+    <section class="ledger-strip mb-4" aria-label="Thống kê dữ liệu giảng dạy">
+        <div class="ledger-cell">
+            <div class="ledger-cell-label">Môn học phụ trách</div>
+            <div class="ledger-cell-value" th:text="${totalSubjects}">0</div>
+            <div class="ledger-cell-note">Danh mục học phần</div>
+        </div>
+        <div class="ledger-cell">
+            <div class="ledger-cell-label">Ngân hàng câu hỏi</div>
+            <div class="ledger-cell-value" th:text="${totalQuestions}">0</div>
+            <div class="ledger-cell-note">Tổng số câu hiện có</div>
+        </div>
+        <div class="ledger-cell">
+            <div class="ledger-cell-label">Câu hỏi AI tạo</div>
+            <div class="ledger-cell-value text-primary" th:text="${aiQuestionsCount}">0</div>
+            <div class="ledger-cell-note">Đã kiểm duyệt &amp; lưu</div>
+        </div>
+        <div class="ledger-cell">
+            <div class="ledger-cell-label">Đề thi đã tạo</div>
+            <div class="ledger-cell-value" style="color: var(--accent-vermilion);" th:text="${totalExams}">0</div>
+            <div class="ledger-cell-note">Nháp, đang mở &amp; đã đóng</div>
+        </div>
+    </section>
+
+    <!-- Authoring Desk Strip -->
+    <section class="mb-4" aria-label="Bàn tác nghiệp nhanh">
+        <div class="desk-action-row">
+            <a th:href="@{/teacher/ai-generator}" class="desk-action-link desk-action-primary">
+                <div>
+                    <div class="font-mono-num small text-muted mb-1">01 / PDF PARSER</div>
+                    <div class="fw-bold mb-1">Số hóa câu hỏi từ PDF</div>
+                    <div class="small text-muted">Chọn khoảng trang giáo trình, sinh câu hỏi và duyệt từng câu trước khi lưu.</div>
+                </div>
+                <i class="bi bi-arrow-up-right fs-5 flex-shrink-0" style="color: var(--accent-vermilion);" aria-hidden="true"></i>
+            </a>
+
+            <a th:href="@{/teacher/questions}" class="desk-action-link">
+                <div>
+                    <div class="font-mono-num small text-muted mb-1">02 / QUESTION BANK</div>
+                    <div class="fw-bold mb-1">Ngân hàng câu hỏi</div>
+                    <div class="small text-muted">Lọc theo môn, chương, độ khó và quản lý giải thích đáp án.</div>
+                </div>
+                <i class="bi bi-arrow-up-right fs-5 flex-shrink-0 text-primary" aria-hidden="true"></i>
+            </a>
+
+            <a th:href="@{/teacher/exams}" class="desk-action-link">
+                <div>
+                    <div class="font-mono-num small text-muted mb-1">03 / EXAM MATRIX</div>
+                    <div class="fw-bold mb-1">Quản lý đề thi &amp; Phổ điểm</div>
+                    <div class="small text-muted">Tạo đề thủ công hoặc ma trận, xem biểu đồ phổ điểm và xuất CSV.</div>
+                </div>
+                <i class="bi bi-arrow-up-right fs-5 flex-shrink-0 text-dark" aria-hidden="true"></i>
+            </a>
+        </div>
+    </section>
+
+    <!-- Recent Exams Table -->
+    <section class="card overflow-hidden">
+        <div class="card-header card-header-oep d-flex justify-content-between align-items-center">
             <div>
-                <h3 class="fw-bold mb-1">Không Gian Làm Việc Của Giảng Viên</h3>
-                <p class="text-muted small mb-0">Quản lý ngân hàng câu hỏi, bóc tách tài liệu bài giảng và thiết lập đề thi</p>
+                <h2 class="h6 mb-0 fw-bold">Đề thi gần đây</h2>
+                <small>Truy cập nhanh cấu hình đề thi hoặc bảng phổ điểm</small>
             </div>
-            <a th:href="@{/}" class="btn btn-outline-secondary btn-sm">
-                <i class="bi bi-globe me-1"></i> Xem Trang chủ
+            <a th:href="@{/teacher/exams}" class="btn btn-light btn-sm py-1 px-2 fw-semibold">
+                Xem tất cả
             </a>
         </div>
+        <div class="card-body p-0">
+            <div th:if="${recentExams == null or #lists.isEmpty(recentExams)}" class="text-center py-5 text-muted px-3">
+                <i class="bi bi-file-earmark-text fs-2 d-block mb-2" aria-hidden="true"></i>
+                <div class="fw-semibold text-dark mb-1">Chưa có đề thi nào</div>
+                <p class="small mb-3">Tạo đề thi đầu tiên từ ngân hàng câu hỏi của bạn.</p>
+                <a th:href="@{/teacher/exams/create}" class="btn btn-vermilion btn-sm">
+                    <i class="bi bi-plus-circle" aria-hidden="true"></i>
+                    <span>Tạo đề thi mới</span>
+                </a>
+            </div>
 
-        <!-- Metric Cards -->
-        <div class="row g-3 mb-4">
-            <div class="col-md-4">
-                <div class="card border-0 shadow-sm rounded-3">
-                    <div class="card-body p-3 d-flex align-items-center">
-                        <div class="bg-primary-subtle text-primary p-3 rounded-circle me-3">
-                            <i class="bi bi-book-fill fs-3"></i>
-                        </div>
-                        <div>
-                            <small class="text-muted text-uppercase fw-semibold">Môn học phụ trách</small>
-                            <h4 class="mb-0 fw-bold" th:text="${totalSubjects}">0</h4>
-                        </div>
-                    </div>
-                </div>
-            </div>
-            <div class="col-md-4">
-                <div class="card border-0 shadow-sm rounded-3">
-                    <div class="card-body p-3 d-flex align-items-center">
-                        <div class="bg-success-subtle text-success p-3 rounded-circle me-3">
-                            <i class="bi bi-patch-question-fill fs-3"></i>
-                        </div>
-                        <div>
-                            <small class="text-muted text-uppercase fw-semibold">Câu hỏi trong kho</small>
-                            <h4 class="mb-0 fw-bold" th:text="${totalQuestions}">0</h4>
-                        </div>
-                    </div>
-                </div>
-            </div>
-            <div class="col-md-4">
-                <div class="card border-0 shadow-sm rounded-3">
-                    <div class="card-body p-3 d-flex align-items-center">
-                        <div class="bg-warning-subtle text-warning p-3 rounded-circle me-3">
-                            <i class="bi bi-journal-check fs-3"></i>
-                        </div>
-                        <div>
-                            <small class="text-muted text-uppercase fw-semibold">Đề thi đã tạo</small>
-                            <h4 class="mb-0 fw-bold" th:text="${totalExams}">0</h4>
-                        </div>
-                    </div>
-                </div>
+            <div th:unless="${recentExams == null or #lists.isEmpty(recentExams)}" class="table-responsive">
+                <table class="table table-hover align-middle mb-0">
+                    <thead>
+                    <tr>
+                        <th class="ps-4">Tiêu đề đề thi</th>
+                        <th>Môn học</th>
+                        <th class="text-center">Số câu</th>
+                        <th class="text-center">Trạng thái</th>
+                        <th class="text-end pe-4">Thao tác</th>
+                    </tr>
+                    </thead>
+                    <tbody>
+                    <tr th:each="exam : ${recentExams}">
+                        <td class="ps-4">
+                            <a th:href="@{'/teacher/exams/' + ${exam.id}}" class="fw-semibold text-dark text-decoration-none d-block" th:text="${exam.title}">
+                                Kiểm tra Giữa kỳ
+                            </a>
+                            <small class="text-muted font-mono-num" th:text="${exam.durationMinutes + ' phút • ' + exam.attemptCount + ' lượt thi'}">45 phút</small>
+                        </td>
+                        <td>
+                            <span class="font-mono-num small fw-semibold px-2 py-0 border"
+                                  style="background-color: var(--bg-app); border-color: var(--border-color) !important;"
+                                  th:text="${exam.subjectCode}">CS201</span>
+                        </td>
+                        <td class="text-center font-mono-num fw-semibold text-primary" th:text="${exam.totalQuestions}">20</td>
+                        <td class="text-center">
+                            <span th:if="${exam.status.name() == 'DRAFT'}" class="badge bg-secondary-subtle text-secondary border">Bản nháp</span>
+                            <span th:if="${exam.status.name() == 'PUBLISHED'}" class="role-pill role-pill-student">Đang mở</span>
+                            <span th:if="${exam.status.name() == 'CLOSED'}" class="badge bg-light text-dark border">Đã đóng</span>
+                        </td>
+                        <td class="text-end pe-4">
+                            <div class="d-inline-flex gap-1">
+                                <a th:if="${exam.status.name() == 'PUBLISHED' || exam.status.name() == 'CLOSED'}"
+                                   th:href="@{'/teacher/exams/' + ${exam.id} + '/results'}"
+                                   class="btn btn-outline-success btn-icon"
+                                   data-bs-toggle="tooltip"
+                                   aria-label="Xem kết quả và phổ điểm"
+                                   title="Xem kết quả &amp; phổ điểm">
+                                    <i class="bi bi-graph-up" aria-hidden="true"></i>
+                                </a>
+                                <a th:href="@{'/teacher/exams/' + ${exam.id}}"
+                                   class="btn btn-outline-primary btn-icon"
+                                   data-bs-toggle="tooltip"
+                                   aria-label="Chi tiết và cấu hình đề"
+                                   title="Chi tiết &amp; cấu hình đề">
+                                    <i class="bi bi-eye" aria-hidden="true"></i>
+                                </a>
+                            </div>
+                        </td>
+                    </tr>
+                    </tbody>
+                </table>
             </div>
         </div>
-
-        <!-- Quick Access Feature Cards for Next Phases -->
-        <h5 class="fw-bold mb-3"><i class="bi bi-grid-fill me-2"></i>Chức Năng Nghiệp Vụ</h5>
-        <div class="row g-3 mb-4">
-            <div class="col-md-3">
-                <div class="card border-0 shadow-sm rounded-3 hover-card h-100">
-                    <div class="card-body p-3 text-center">
-                        <div class="feature-icon bg-primary-subtle text-primary mb-2 mx-auto" style="width: 48px; height: 48px; border-radius: 12px;">
-                            <i class="bi bi-folder-plus fs-4"></i>
-                        </div>
-                        <h6 class="fw-bold mb-1">Môn Học & Chương</h6>
-                        <small class="text-muted d-block mb-3">Xây dựng danh mục đề cương môn học</small>
-                        <span class="badge bg-secondary-subtle text-muted">Bước 4: Sắp mở</span>
-                    </div>
-                </div>
-            </div>
-            <div class="col-md-3">
-                <div class="card border-0 shadow-sm rounded-3 hover-card h-100">
-                    <div class="card-body p-3 text-center">
-                        <div class="feature-icon bg-success-subtle text-success mb-2 mx-auto" style="width: 48px; height: 48px; border-radius: 12px;">
-                            <i class="bi bi-magic fs-4"></i>
-                        </div>
-                        <h6 class="fw-bold mb-1">AI Số Hóa PDF</h6>
-                        <small class="text-muted d-block mb-3">Bóc tách giáo trình sinh câu hỏi trắc nghiệm</small>
-                        <span class="badge bg-secondary-subtle text-muted">Bước 5: Sắp mở</span>
-                    </div>
-                </div>
-            </div>
-            <div class="col-md-3">
-                <div class="card border-0 shadow-sm rounded-3 hover-card h-100">
-                    <div class="card-body p-3 text-center">
-                        <div class="feature-icon bg-warning-subtle text-warning mb-2 mx-auto" style="width: 48px; height: 48px; border-radius: 12px;">
-                            <i class="bi bi-card-checklist fs-4"></i>
-                        </div>
-                        <h6 class="fw-bold mb-1">Thiết Lập Đề Thi</h6>
-                        <small class="text-muted d-block mb-3">Tạo đề thi theo ma trận độ khó</small>
-                        <span class="badge bg-secondary-subtle text-muted">Bước 6: Sắp mở</span>
-                    </div>
-                </div>
-            </div>
-            <div class="col-md-3">
-                <div class="card border-0 shadow-sm rounded-3 hover-card h-100">
-                    <div class="card-body p-3 text-center">
-                        <div class="feature-icon bg-info-subtle text-info mb-2 mx-auto" style="width: 48px; height: 48px; border-radius: 12px;">
-                            <i class="bi bi-bar-chart-line fs-4"></i>
-                        </div>
-                        <h6 class="fw-bold mb-1">Báo Cáo Phổ Điểm</h6>
-                        <small class="text-muted d-block mb-3">Xem bảng điểm và phân bố kết quả thi</small>
-                        <span class="badge bg-secondary-subtle text-muted">Bước 8: Sắp mở</span>
-                    </div>
-                </div>
-            </div>
-        </div>
-    </main>
-
-    <footer class="mt-auto py-3 bg-white border-top text-center text-muted small">
-        <div class="container">&copy; 2026 EduQuiz AI &bull; Phân hệ Giảng viên</div>
-    </footer>
-
-    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+    </section>
+</div>
 </body>
 </html>

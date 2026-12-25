@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
+<body>
+<div th:fragment="floatingWidget" id="aiFloatingWidget">
+    <!-- Floating Trigger Button -->
+    <button type="button"
+            id="aiWidgetFab"
+            class="ai-widget-fab"
+            aria-label="Mở Trợ lý EduQuiz AI"
+            aria-controls="aiWidgetDrawer"
+            aria-expanded="false"
+            title="Trợ lý EduQuiz AI">
+        <i class="bi bi-chat-square-text" id="aiFabIcon" aria-hidden="true"></i>
+    </button>
+
+    <!-- Chat Drawer -->
+    <div id="aiWidgetDrawer" class="ai-widget-drawer" role="dialog" aria-modal="false" aria-labelledby="aiDrawerTitle" aria-hidden="true">
+        <div class="ai-widget-header">
+            <div class="d-flex align-items-center gap-2">
+                <span class="d-inline-flex align-items-center justify-content-center"
+                      style="width: 30px; height: 30px; border-radius: 3px; background-color: var(--accent-vermilion);">
+                    <i class="bi bi-chat-square-text text-white" aria-hidden="true"></i>
+                </span>
+                <div>
+                    <div id="aiDrawerTitle" class="fw-semibold" style="font-size: 0.9rem; line-height: 1.2;">Trợ lý EduQuiz AI</div>
+                    <div style="font-size: 0.72rem; color: #D6CFC2;">
+                        <span sec:authorize="hasRole('ADMIN')">Hỗ trợ Quản trị hệ thống</span>
+                        <span sec:authorize="hasRole('TEACHER')">Hỗ trợ Giảng viên &amp; Khảo thí</span>
+                        <span sec:authorize="hasRole('STUDENT')">Hỗ trợ Ôn tập &amp; Thi cử</span>
+                    </div>
+                </div>
+            </div>
+            <button type="button" id="aiWidgetClose" class="btn btn-sm text-white p-1 border-0" aria-label="Đóng trợ lý AI">
+                <i class="bi bi-x-lg" aria-hidden="true"></i>
+            </button>
+        </div>
+
+        <!-- Messages Stream -->
+        <div id="aiWidgetMessages" class="ai-widget-messages">
+            <div class="ai-msg-bubble ai-msg-assistant">
+                Xin chào! Tôi là Trợ lý AI của EduQuiz.
+                <span sec:authorize="hasRole('TEACHER')">Tôi có thể giúp bạn gợi ý câu hỏi trắc nghiệm, viết lời giải thích đáp án hoặc tư vấn ma trận đề thi.</span>
+                <span sec:authorize="hasRole('STUDENT')">Tôi có thể giúp bạn giải thích khái niệm môn học, ôn tập kiến thức và hướng dẫn cách thi trực tuyến.</span>
+                <span sec:authorize="hasRole('ADMIN')">Tôi có thể hỗ trợ bạn hướng dẫn quản lý tài khoản, phân quyền và kiểm tra cấu hình hệ thống.</span>
+            </div>
+        </div>
+
+        <!-- Quick Role Actions & Prompt Chips -->
+        <div class="ai-widget-shortcuts">
+            <th:block sec:authorize="hasRole('TEACHER')">
+                <a th:href="@{/teacher/ai-generator}" class="ai-chip-btn ai-chip-btn-accent">
+                    <i class="bi bi-file-earmark-pdf" aria-hidden="true"></i> Số hóa PDF
+                </a>
+                <button type="button" class="ai-chip-btn" onclick="sendQuickAiPrompt('Gợi ý 2 câu hỏi trắc nghiệm mức Thông hiểu về Cơ sở dữ liệu')">
+                    Gợi ý câu hỏi
+                </button>
+                <button type="button" class="ai-chip-btn" onclick="sendQuickAiPrompt('Viết giải thích sư phạm cho câu hỏi về Chuẩn 3NF')">
+                    Viết giải thích
+                </button>
+            </th:block>
+
+            <th:block sec:authorize="hasRole('STUDENT')">
+                <button type="button" class="ai-chip-btn" onclick="sendQuickAiPrompt('Giải thích sự khác nhau giữa khóa chính và khóa ngoại trong SQL')">
+                    Ôn tập kiến thức
+                </button>
+                <button type="button" class="ai-chip-btn" onclick="sendQuickAiPrompt('Hướng dẫn cơ chế lưu bài tự động và nộp bài thi')">
+                    Hướng dẫn thi
+                </button>
+            </th:block>
+
+            <th:block sec:authorize="hasRole('ADMIN')">
+                <button type="button" class="ai-chip-btn" onclick="sendQuickAiPrompt('Hướng dẫn quy trình cấp lại mật khẩu và khóa tài khoản')">
+                    Quản lý user
+                </button>
+                <button type="button" class="ai-chip-btn" onclick="sendQuickAiPrompt('Cách kiểm tra cấu hình biến môi trường GEMINI_API_KEY')">
+                    Cấu hình AI
+                </button>
+            </th:block>
+        </div>
+
+        <!-- Input Bar -->
+        <form id="aiWidgetForm" class="ai-widget-input-area">
+            <label for="aiWidgetInput" class="visually-hidden">Nhập câu hỏi cho trợ lý AI</label>
+            <input type="text"
+                   id="aiWidgetInput"
+                   class="form-control form-control-sm"
+                   placeholder="Nhập câu hỏi cho trợ lý AI..."
+                   maxlength="1500"
+                   autocomplete="off"
+                   required>
+            <button type="submit" id="aiWidgetSendBtn" class="btn btn-vermilion btn-sm px-3" aria-label="Gửi tin nhắn">
+                <i class="bi bi-send-fill" aria-hidden="true"></i>
+            </button>
+        </form>
+    </div>
+
+    <script>
+        (function () {
+            const fab = document.getElementById('aiWidgetFab');
+            const fabIcon = document.getElementById('aiFabIcon');
+            const drawer = document.getElementById('aiWidgetDrawer');
+            const closeBtn = document.getElementById('aiWidgetClose');
+            const form = document.getElementById('aiWidgetForm');
+            const input = document.getElementById('aiWidgetInput');
+            const sendBtn = document.getElementById('aiWidgetSendBtn');
+            const messagesBox = document.getElementById('aiWidgetMessages');
+
+            if (!fab || !drawer) return;
+
+            let isOpen = false;
+            let isSending = false;
+
+            function toggleDrawer(forceState) {
+                isOpen = (typeof forceState === 'boolean') ? forceState : !isOpen;
+                drawer.classList.toggle('open', isOpen);
+                drawer.setAttribute('aria-hidden', String(!isOpen));
+                fab.setAttribute('aria-expanded', String(isOpen));
+                fabIcon.className = isOpen ? 'bi bi-x-lg' : 'bi bi-chat-square-text';
+                if (isOpen) {
+                    setTimeout(() => input.focus(), 80);
+                } else {
+                    fab.focus();
+                }
+            }
+
+            fab.addEventListener('click', () => toggleDrawer());
+            closeBtn.addEventListener('click', () => toggleDrawer(false));
+
+            document.addEventListener('keydown', function (e) {
+                if (e.key === 'Escape' && isOpen) {
+                    toggleDrawer(false);
+                }
+            });
+
+            function appendBubble(text, type) {
+                const div = document.createElement('div');
+                div.className = 'ai-msg-bubble ' + (
+                    type === 'user' ? 'ai-msg-user' :
+                    type === 'error' ? 'ai-msg-error' : 'ai-msg-assistant'
+                );
+                div.textContent = text;
+                messagesBox.appendChild(div);
+                messagesBox.scrollTop = messagesBox.scrollHeight;
+                return div;
+            }
+
+            async function submitMessage(messageText) {
+                const trimmed = (messageText || '').trim();
+                if (!trimmed || isSending) return;
+
+                isSending = true;
+                sendBtn.disabled = true;
+                input.value = '';
+
+                appendBubble(trimmed, 'user');
+                const loadingBubble = appendBubble('Đang trả lời...', 'assistant');
+                loadingBubble.classList.add('text-muted', 'fst-italic');
+
+                const csrfToken = document.querySelector('meta[name="_csrf"]')?.getAttribute('content');
+                const csrfHeader = document.querySelector('meta[name="_csrf_header"]')?.getAttribute('content');
+
+                try {
+                    const headers = { 'Content-Type': 'application/json' };
+                    if (csrfToken && csrfHeader) {
+                        headers[csrfHeader] = csrfToken;
+                    }
+
+                    const response = await fetch('/api/ai/assistant/chat', {
+                        method: 'POST',
+                        headers: headers,
+                        body: JSON.stringify({ message: trimmed })
+                    });
+
+                    let data = null;
+                    try {
+                        data = await response.json();
+                    } catch (e) {
+                        data = null;
+                    }
+
+                    loadingBubble.remove();
+
+                    if (response.ok && data && data.success) {
+                        appendBubble(data.reply, 'assistant');
+                    } else {
+                        const errMsg = (data && (data.message || data.errorMessage)) ||
+                            'Trợ lý AI hiện không khả dụng. Vui lòng kiểm tra cấu hình AI hoặc thử lại sau.';
+                        appendBubble(errMsg, 'error');
+                    }
+                } catch (err) {
+                    loadingBubble.remove();
+                    appendBubble('Không thể kết nối tới máy chủ trợ lý AI. Vui lòng thử lại sau.', 'error');
+                } finally {
+                    isSending = false;
+                    sendBtn.disabled = false;
+                    input.focus();
+                }
+            }
+
+            form.addEventListener('submit', function (e) {
+                e.preventDefault();
+                submitMessage(input.value);
+            });
+
+            window.sendQuickAiPrompt = function (promptText) {
+                if (!isOpen) toggleDrawer(true);
+                submitMessage(promptText);
+            };
+        })();
+    </script>
+</div>
+</body>
+</html>

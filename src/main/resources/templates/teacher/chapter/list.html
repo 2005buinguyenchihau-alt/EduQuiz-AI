@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{fragments/layout :: shell('Quản lý Chương - ' + ${subject.subjectName}, 'teacher-subjects', 'Quản lý Chương mục', ~{::#pageContent}, null, ~{::#pageScripts})}">
+<body>
+<div id="pageContent">
+    <nav aria-label="breadcrumb" class="mb-3">
+        <ol class="breadcrumb small">
+            <li class="breadcrumb-item"><a th:href="@{/teacher/dashboard}">Tổng quan</a></li>
+            <li class="breadcrumb-item"><a th:href="@{/teacher/subjects}">Quản lý Môn học</a></li>
+            <li class="breadcrumb-item active" aria-current="page" th:text="${subject.subjectCode}">Môn học</li>
+        </ol>
+    </nav>
+
+    <!-- Subject Header Card -->
+    <div class="card mb-4">
+        <div class="card-body p-4 d-flex flex-wrap justify-content-between align-items-center gap-3">
+            <div>
+                <div class="d-flex align-items-center gap-2 mb-1">
+                    <span class="badge bg-primary-subtle text-primary border border-primary-subtle font-monospace" th:text="${subject.subjectCode}">CS101</span>
+                    <h4 class="fw-bold mb-0" th:text="${subject.subjectName}">Lập trình Java</h4>
+                </div>
+                <p class="text-muted small mb-0" th:text="${subject.description} ?: 'Chưa có mô tả chi tiết cho môn học này.'"></p>
+            </div>
+            <div class="d-flex gap-2">
+                <a th:href="@{/teacher/subjects}" class="btn btn-outline-secondary btn-sm">
+                    <i class="bi bi-arrow-left me-1"></i> Quay lại
+                </a>
+                <button type="button" class="btn btn-primary btn-sm" data-bs-toggle="modal" data-bs-target="#createChapterModal">
+                    <i class="bi bi-plus-circle me-1"></i> Thêm chương mới
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Alert Messages -->
+    <div th:if="${successMessage}" class="alert alert-success alert-dismissible fade show mb-4" role="alert">
+        <i class="bi bi-check-circle-fill me-2"></i>
+        <span th:text="${successMessage}"></span>
+        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+    </div>
+
+    <div th:if="${errorMessage}" class="alert alert-danger alert-dismissible fade show mb-4" role="alert">
+        <i class="bi bi-exclamation-triangle-fill me-2"></i>
+        <span th:text="${errorMessage}"></span>
+        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+    </div>
+
+    <!-- Chapters List Card -->
+    <div class="card overflow-hidden">
+        <div class="card-header card-header-oep d-flex justify-content-between align-items-center">
+            <h6 class="fw-bold mb-0"><i class="bi bi-diagram-3 me-2"></i>Danh sách Chương &amp; Chủ đề</h6>
+            <span class="badge bg-white text-primary" th:text="${#lists.size(chapters) + ' chương'}">0 chương</span>
+        </div>
+        <div class="card-body p-0">
+            <div class="table-responsive" th:if="${not #lists.isEmpty(chapters)}">
+                <table class="table table-hover align-middle mb-0">
+                    <thead>
+                    <tr>
+                        <th class="text-center" style="width: 120px;">Số Chương</th>
+                        <th>Tiêu đề Chương / Chủ đề</th>
+                        <th>Mô tả nội dung</th>
+                        <th class="text-center" style="width: 130px;">Số câu hỏi</th>
+                        <th class="text-end pe-4" style="width: 140px;">Thao tác</th>
+                    </tr>
+                    </thead>
+                    <tbody>
+                    <tr th:each="ch : ${chapters}">
+                        <td class="text-center">
+                            <span class="badge bg-light text-primary border border-primary-subtle px-3 py-1"
+                                  th:text="'Chương ' + ${ch.chapterNumber}">Chương 1</span>
+                        </td>
+                        <td>
+                            <span class="fw-semibold text-dark" th:text="${ch.chapterTitle}">Tổng quan kiến trúc</span>
+                        </td>
+                        <td class="text-muted small">
+                            <span th:text="${#strings.abbreviate(ch.description, 70)} ?: 'Chưa có mô tả'"></span>
+                        </td>
+                        <td class="text-center">
+                            <span class="badge bg-success-subtle text-success border border-success-subtle px-2 py-1"
+                                  th:text="${ch.questionCount + ' câu'}">0 câu</span>
+                        </td>
+                        <td class="text-end pe-4">
+                            <div class="d-inline-flex gap-1">
+                                <button type="button" class="btn btn-outline-secondary btn-icon edit-chapter-btn"
+                                        th:data-id="${ch.id}"
+                                        th:data-number="${ch.chapterNumber}"
+                                        th:data-title="${ch.chapterTitle}"
+                                        th:data-description="${ch.description}"
+                                        data-bs-toggle="tooltip"
+                                        title="Chỉnh sửa chương">
+                                    <i class="bi bi-pencil"></i>
+                                </button>
+                                <form th:action="@{/teacher/chapters/{id}/delete(id=${ch.id}, subjectId=${subject.id})}" method="post" class="d-inline m-0"
+                                      onsubmit="return confirm('Bạn có chắc chắn muốn xóa chương này không? Lưu ý: Chương phải chưa có câu hỏi nào liên kết.');">
+                                    <button type="submit" class="btn btn-outline-danger btn-icon"
+                                            data-bs-toggle="tooltip"
+                                            title="Xóa chương">
+                                        <i class="bi bi-trash"></i>
+                                    </button>
+                                </form>
+                            </div>
+                        </td>
+                    </tr>
+                    </tbody>
+                </table>
+            </div>
+
+            <!-- Empty State -->
+            <div th:if="${#lists.isEmpty(chapters)}" class="text-center py-5">
+                <div class="mb-2 text-muted"><i class="bi bi-folder-x fs-1"></i></div>
+                <h6 class="fw-bold text-dark">Môn học này chưa có chương nào</h6>
+                <p class="text-muted small mb-3">Hãy tạo các chương học để phân loại và xây dựng ngân hàng câu hỏi.</p>
+                <button type="button" class="btn btn-primary btn-sm" data-bs-toggle="modal" data-bs-target="#createChapterModal">
+                    <i class="bi bi-plus-circle me-1"></i> Thêm chương đầu tiên
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal Thêm Mới Chương -->
+    <div class="modal fade" id="createChapterModal" tabindex="-1" aria-labelledby="createChapterModalLabel" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content border-0 shadow">
+                <form th:action="@{/teacher/chapters/create}" th:object="${chapterForm}" method="post">
+                    <input type="hidden" name="subjectId" th:value="${subject.id}"/>
+
+                    <div class="modal-header border-bottom">
+                        <h6 class="modal-title fw-bold" id="createChapterModalLabel">
+                            <i class="bi bi-plus-circle text-primary me-2"></i>Thêm chương học mới
+                        </h6>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                    </div>
+
+                    <div class="modal-body p-4">
+                        <div class="mb-3">
+                            <label for="createChapterNumber" class="form-label small fw-semibold">
+                                Số thứ tự chương <span class="text-danger">*</span>
+                            </label>
+                            <input type="number" class="form-control" id="createChapterNumber" name="chapterNumber"
+                                   th:value="${chapterForm.chapterNumber}" min="1" max="100" required>
+                        </div>
+
+                        <div class="mb-3">
+                            <label for="createChapterTitle" class="form-label small fw-semibold">
+                                Tên chương / chủ đề <span class="text-danger">*</span>
+                            </label>
+                            <input type="text" class="form-control" id="createChapterTitle" name="chapterTitle"
+                                   placeholder="Ví dụ: Giới thiệu về Spring Boot" required maxlength="200">
+                        </div>
+
+                        <div class="mb-0">
+                            <label for="createDescription" class="form-label small fw-semibold">Mô tả tóm tắt</label>
+                            <textarea class="form-control" id="createDescription" name="description" rows="3"
+                                      placeholder="Nội dung tóm tắt kiến thức của chương..."></textarea>
+                        </div>
+                    </div>
+
+                    <div class="modal-footer bg-light border-top">
+                        <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Hủy</button>
+                        <button type="submit" class="btn btn-primary btn-sm px-3">Tạo chương</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal Chỉnh Sửa Chương -->
+    <div class="modal fade" id="editChapterModal" tabindex="-1" aria-labelledby="editChapterModalLabel" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content border-0 shadow">
+                <form id="editChapterForm" method="post">
+                    <input type="hidden" th:if="${_csrf != null}" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/>
+                    <input type="hidden" name="subjectId" th:value="${subject.id}"/>
+
+                    <div class="modal-header border-bottom">
+                        <h6 class="modal-title fw-bold" id="editChapterModalLabel">
+                            <i class="bi bi-pencil-square text-primary me-2"></i>Chỉnh sửa chương học
+                        </h6>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                    </div>
+
+                    <div class="modal-body p-4">
+                        <div class="mb-3">
+                            <label for="editChapterNumber" class="form-label small fw-semibold">
+                                Số thứ tự chương <span class="text-danger">*</span>
+                            </label>
+                            <input type="number" class="form-control" id="editChapterNumber" name="chapterNumber" min="1" max="100" required>
+                        </div>
+
+                        <div class="mb-3">
+                            <label for="editChapterTitle" class="form-label small fw-semibold">
+                                Tên chương / chủ đề <span class="text-danger">*</span>
+                            </label>
+                            <input type="text" class="form-control" id="editChapterTitle" name="chapterTitle" required maxlength="200">
+                        </div>
+
+                        <div class="mb-0">
+                            <label for="editDescription" class="form-label small fw-semibold">Mô tả tóm tắt</label>
+                            <textarea class="form-control" id="editDescription" name="description" rows="3"></textarea>
+                        </div>
+                    </div>
+
+                    <div class="modal-footer bg-light border-top">
+                        <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Hủy</button>
+                        <button type="submit" class="btn btn-primary btn-sm px-3">Lưu thay đổi</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+<th:block id="pageScripts">
+    <script>
+        document.addEventListener('DOMContentLoaded', function () {
+            const editButtons = document.querySelectorAll('.edit-chapter-btn');
+            const editModal = new bootstrap.Modal(document.getElementById('editChapterModal'));
+            const editForm = document.getElementById('editChapterForm');
+            const editNumber = document.getElementById('editChapterNumber');
+            const editTitle = document.getElementById('editChapterTitle');
+            const editDesc = document.getElementById('editDescription');
+
+            editButtons.forEach(btn => {
+                btn.addEventListener('click', function () {
+                    const id = this.getAttribute('data-id');
+                    const number = this.getAttribute('data-number');
+                    const title = this.getAttribute('data-title');
+                    const desc = this.getAttribute('data-description') || '';
+
+                    editForm.action = '/teacher/chapters/' + id + '/edit';
+                    editNumber.value = number;
+                    editTitle.value = title;
+                    editDesc.value = desc;
+
+                    editModal.show();
+                });
+            });
+        });
+    </script>
+</th:block>
+</body>
+</html>

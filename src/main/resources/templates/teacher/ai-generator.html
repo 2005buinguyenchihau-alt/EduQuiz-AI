@@ -1,0 +1,588 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{fragments/layout :: shell('Số hóa câu hỏi bằng AI', 'teacher-ai', 'Số hóa PDF bằng AI', ~{::#pageContent}, ~{::#pageHead}, ~{::#pageScripts})}">
+<head>
+    <th:block id="pageHead">
+        <style>
+            .ai-card {
+                border: 1px solid var(--border-color);
+                border-top: 3px solid var(--border-ink);
+                border-radius: var(--card-radius);
+                transition: border-color 0.16s ease;
+            }
+            .ai-card.selected {
+                border-color: var(--border-ink) !important;
+                border-top-color: var(--accent-primary) !important;
+            }
+            .ai-card.unselected {
+                opacity: 0.58;
+                background-color: var(--bg-app);
+            }
+            .option-badge {
+                width: 28px;
+                height: 28px;
+                display: inline-flex;
+                align-items: center;
+                justify-content: center;
+                font-family: var(--font-mono);
+                font-weight: 700;
+                border-radius: 3px;
+            }
+            .sticky-summary {
+                position: sticky;
+                top: 74px;
+                z-index: 100;
+                border: 1px solid var(--border-ink);
+            }
+        </style>
+    </th:block>
+</head>
+<body>
+<div id="pageContent">
+    <!-- Breadcrumb -->
+    <nav aria-label="breadcrumb" class="mb-2">
+        <ol class="breadcrumb small mb-0">
+            <li class="breadcrumb-item"><a th:href="@{/teacher/dashboard}">Tổng quan</a></li>
+            <li class="breadcrumb-item"><a th:href="@{/teacher/questions}">Ngân hàng câu hỏi</a></li>
+            <li class="breadcrumb-item active" aria-current="page">Số hóa PDF bằng AI</li>
+        </ol>
+    </nav>
+
+    <!-- Editorial Page Header -->
+    <header class="editorial-page-head d-flex flex-wrap justify-content-between align-items-end gap-3">
+        <div>
+            <div class="editorial-kicker">Bóc tách tài liệu &bull; Kiểm duyệt câu hỏi</div>
+            <h1 class="editorial-page-title">Số hóa câu hỏi từ PDF bằng AI</h1>
+            <p class="text-muted small mb-0">Tải lên tài liệu PDF theo khoảng trang để AI đề xuất câu hỏi, sau đó rà soát và sửa trực tiếp trước khi lưu.</p>
+        </div>
+        <a th:href="@{/teacher/questions}" class="btn btn-outline-ink btn-sm">
+            <i class="bi bi-arrow-left" aria-hidden="true"></i>
+            <span>Về Ngân hàng câu hỏi</span>
+        </a>
+    </header>
+
+    <!-- Global Alert Box -->
+    <div id="alertBox" class="alert alert-danger d-none alert-dismissible fade show mb-4" role="alert">
+        <i class="bi bi-exclamation-triangle-fill me-2" aria-hidden="true"></i>
+        <span id="alertMessage">Thông báo lỗi</span>
+        <button type="button" class="btn-close" onclick="hideAlert()" aria-label="Đóng"></button>
+    </div>
+
+    <div id="successBox" class="alert alert-success d-none alert-dismissible fade show mb-4" role="alert">
+        <i class="bi bi-check-circle-fill me-2" aria-hidden="true"></i>
+        <span id="successMessage">Lưu thành công!</span>
+        <a id="successLink" href="#" class="btn btn-sm btn-outline-success ms-3 fw-semibold">Đi đến Ngân hàng câu hỏi</a>
+        <button type="button" class="btn-close" onclick="hideSuccess()" aria-label="Đóng"></button>
+    </div>
+
+    <div class="row g-4">
+        <!-- Form Upload & Parameters -->
+        <div class="col-lg-4">
+            <div class="card overflow-hidden">
+                <div class="card-header card-header-oep">
+                    <h2 class="h6 fw-bold mb-0">
+                        <i class="bi bi-sliders2 me-2" aria-hidden="true"></i>Thông số bóc tách PDF
+                    </h2>
+                </div>
+                <div class="card-body p-3">
+                    <form id="aiGenerateForm" enctype="multipart/form-data">
+                        <div class="mb-3">
+                            <label for="subjectSelect" class="form-label small fw-semibold">
+                                Môn học <span class="text-danger">*</span>
+                            </label>
+                            <select id="subjectSelect" name="subjectId" class="form-select form-select-sm" required>
+                                <option value="">-- Chọn môn học --</option>
+                                <option th:each="s : ${subjects}" th:value="${s.id}" th:text="${s.subjectCode + ' - ' + s.subjectName}">Toán</option>
+                            </select>
+                        </div>
+
+                        <div class="mb-3">
+                            <label for="chapterSelect" class="form-label small fw-semibold">
+                                Chương mục bài học <span class="text-danger">*</span>
+                            </label>
+                            <select id="chapterSelect" name="chapterId" class="form-select form-select-sm" required disabled>
+                                <option value="">-- Vui lòng chọn môn học trước --</option>
+                            </select>
+                        </div>
+
+                        <div class="mb-3">
+                            <label for="pdfFile" class="form-label small fw-semibold">
+                                Tệp tin PDF giáo trình <span class="text-danger">*</span>
+                            </label>
+                            <input type="file" id="pdfFile" name="file" class="form-control form-control-sm" accept=".pdf" required>
+                            <div class="form-text small text-muted">Chỉ nhận file .pdf, tối đa 20MB.</div>
+                        </div>
+
+                        <div class="row g-2 mb-3">
+                            <div class="col-6">
+                                <label for="startPage" class="form-label small fw-semibold">Trang bắt đầu</label>
+                                <input type="number" id="startPage" name="startPage" class="form-control form-control-sm font-mono-num" value="1" min="1" required>
+                            </div>
+                            <div class="col-6">
+                                <label for="endPage" class="form-label small fw-semibold">Trang kết thúc</label>
+                                <input type="number" id="endPage" name="endPage" class="form-control form-control-sm font-mono-num" value="3" min="1" required>
+                            </div>
+                            <div class="col-12">
+                                <small class="text-muted"><i class="bi bi-info-circle me-1" aria-hidden="true"></i>Tối đa <span th:text="${maxExtractPages ?: 40}">40</span> trang/lần bóc tách (tự động chia đoạn theo token; chưa hỗ trợ OCR cho PDF scan)</small>
+                            </div>
+                        </div>
+
+                        <div class="mb-3">
+                            <div class="d-flex justify-content-between">
+                                <label for="numQuestions" class="form-label small fw-semibold">Số câu hỏi cần tạo</label>
+                                <span id="numQuestionsBadge" class="role-pill role-pill-teacher font-mono-num">5 câu</span>
+                            </div>
+                            <input type="range" class="form-range" id="numQuestions" name="numQuestions" min="1" max="20" value="5"
+                                   oninput="document.getElementById('numQuestionsBadge').innerText = this.value + ' câu'">
+                        </div>
+
+                        <div class="mb-3">
+                            <label for="questionType" class="form-label small fw-semibold">Loại câu hỏi</label>
+                            <select id="questionType" name="questionType" class="form-select form-select-sm">
+                                <option value="SINGLE_CHOICE" selected>1 Đáp án đúng (4 lựa chọn A-D)</option>
+                                <option value="MULTIPLE_CHOICE">Nhiều đáp án đúng (từ 2 đáp án đúng trở lên)</option>
+                                <option value="TRUE_FALSE">Đúng / Sai (2 lựa chọn)</option>
+                            </select>
+                        </div>
+
+                        <div class="mb-4">
+                            <label for="difficultyLevel" class="form-label small fw-semibold">Mức độ khó</label>
+                            <select id="difficultyLevel" name="difficultyLevel" class="form-select form-select-sm">
+                                <option value="EASY">Dễ (Nhận biết khái niệm)</option>
+                                <option value="MEDIUM" selected>Trung bình (Thông hiểu)</option>
+                                <option value="HARD">Khó (Vận dụng / Phân tích)</option>
+                            </select>
+                        </div>
+
+                        <button type="submit" id="btnSubmitGenerate" class="btn btn-vermilion w-100 py-2">
+                            <i class="bi bi-file-earmark-arrow-up" aria-hidden="true"></i>
+                            <span>Bắt đầu sinh câu hỏi bằng AI</span>
+                        </button>
+                    </form>
+                </div>
+            </div>
+        </div>
+
+        <!-- Preview & Edit Questions Container -->
+        <div class="col-lg-8">
+            <div id="initialPlaceholder" class="card text-center py-5">
+                <div class="card-body">
+                    <div class="mb-3">
+                        <i class="bi bi-file-earmark-pdf text-muted display-4" aria-hidden="true"></i>
+                    </div>
+                    <h2 class="h5 font-serif fw-semibold">Chưa có danh sách câu hỏi xem trước</h2>
+                    <p class="text-muted small mb-0 mx-auto" style="max-width: 440px;">
+                        Chọn Môn học, Chương mục, tải tệp PDF và bấm <strong>"Bắt đầu sinh câu hỏi bằng AI"</strong> để kiểm duyệt và chỉnh sửa tại đây.
+                    </p>
+                </div>
+            </div>
+
+            <div id="loadingState" class="card text-center py-5 d-none">
+                <div class="card-body">
+                    <div class="spinner-border text-primary mb-3" style="width: 2.75rem; height: 2.75rem;" role="status">
+                        <span class="visually-hidden">Đang xử lý...</span>
+                    </div>
+                    <h2 class="h5 font-serif fw-semibold">Đang phân tích tài liệu và sinh câu hỏi...</h2>
+                    <p class="text-muted small mb-0">
+                        Hệ thống đang trích xuất văn bản từ PDF và gọi mô hình AI. Vui lòng đợi trong giây lát.
+                    </p>
+                </div>
+            </div>
+
+            <div id="previewContainer" class="d-none">
+                <div class="card mb-3 sticky-summary">
+                    <div class="card-body p-3 d-flex flex-wrap justify-content-between align-items-center gap-2">
+                        <div>
+                            <h2 class="h6 fw-bold mb-0">
+                                <i class="bi bi-card-checklist text-success me-2" aria-hidden="true"></i>Danh sách câu hỏi đề xuất
+                            </h2>
+                            <small class="text-muted font-mono-num">
+                                Đã chọn: <strong id="selectedCountText" class="text-primary">0</strong> / <span id="totalCountText">0</span> câu hỏi
+                            </small>
+                        </div>
+                        <div class="d-flex flex-wrap gap-2">
+                            <button type="button" class="btn btn-outline-secondary btn-sm" onclick="toggleSelectAll(true)">
+                                <i class="bi bi-check-all" aria-hidden="true"></i>
+                                <span>Chọn tất cả</span>
+                            </button>
+                            <button type="button" class="btn btn-outline-secondary btn-sm" onclick="toggleSelectAll(false)">
+                                <i class="bi bi-x" aria-hidden="true"></i>
+                                <span>Bỏ chọn</span>
+                            </button>
+                            <button type="button" id="btnSaveBatch" class="btn btn-vermilion btn-sm px-3" onclick="saveSelectedQuestions()">
+                                <i class="bi bi-cloud-arrow-up" aria-hidden="true"></i>
+                                <span>Lưu vào ngân hàng</span>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <div id="questionsList" class="d-flex flex-column gap-3"></div>
+
+                <div class="mt-4 text-end">
+                    <button type="button" id="btnSaveBatchBottom" class="btn btn-vermilion px-4" onclick="saveSelectedQuestions()">
+                        <i class="bi bi-cloud-arrow-up" aria-hidden="true"></i>
+                        <span>Lưu các câu đã chọn vào Ngân hàng câu hỏi</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<th:block id="pageScripts">
+    <script th:inline="javascript">
+        const csrfToken = document.querySelector('meta[name="_csrf"]')?.getAttribute('content');
+        const csrfHeader = document.querySelector('meta[name="_csrf_header"]')?.getAttribute('content');
+
+        let generatedQuestions = [];
+
+        const subjectSelect = document.getElementById('subjectSelect');
+        const chapterSelect = document.getElementById('chapterSelect');
+
+        subjectSelect.addEventListener('change', async function () {
+            const subjectId = this.value;
+            chapterSelect.innerHTML = '<option value="">-- Đang tải chương mục... --</option>';
+            chapterSelect.disabled = true;
+
+            if (!subjectId) {
+                chapterSelect.innerHTML = '<option value="">-- Vui lòng chọn môn học trước --</option>';
+                return;
+            }
+
+            try {
+                const response = await fetch('/teacher/api/chapters?subjectId=' + subjectId);
+                if (response.ok) {
+                    const chapters = await response.json();
+                    if (chapters.length === 0) {
+                        chapterSelect.innerHTML = '<option value="">-- Môn này chưa có chương nào --</option>';
+                    } else {
+                        chapterSelect.innerHTML = '<option value="">-- Chọn chương học --</option>' +
+                            chapters.map(ch => `<option value="${ch.id}">Chương ${ch.chapterNumber}: ${escapeHtml(ch.chapterTitle)}</option>`).join('');
+                        chapterSelect.disabled = false;
+                    }
+                } else {
+                    chapterSelect.innerHTML = '<option value="">-- Lỗi khi tải danh sách chương --</option>';
+                }
+            } catch (err) {
+                console.error(err);
+                chapterSelect.innerHTML = '<option value="">-- Không thể kết nối máy chủ --</option>';
+            }
+        });
+
+        const generateForm = document.getElementById('aiGenerateForm');
+        const btnSubmit = document.getElementById('btnSubmitGenerate');
+        const initialPlaceholder = document.getElementById('initialPlaceholder');
+        const loadingState = document.getElementById('loadingState');
+        const previewContainer = document.getElementById('previewContainer');
+
+        generateForm.addEventListener('submit', async function (e) {
+            e.preventDefault();
+            hideAlert();
+            hideSuccess();
+
+            const maxPages = /*[[${maxExtractPages ?: 40}]]*/ 40;
+            const startPage = parseInt(document.getElementById('startPage').value);
+            const endPage = parseInt(document.getElementById('endPage').value);
+            if (startPage > endPage) {
+                showAlert("Trang bắt đầu không được lớn hơn trang kết thúc!");
+                return;
+            }
+            if ((endPage - startPage + 1) > maxPages) {
+                showAlert("Chỉ được trích xuất tối đa " + maxPages + " trang mỗi lần (bạn đang chọn " + (endPage - startPage + 1) + " trang)!");
+                return;
+            }
+
+            btnSubmit.disabled = true;
+            btnSubmit.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span> Đang xử lý...';
+            initialPlaceholder.classList.add('d-none');
+            previewContainer.classList.add('d-none');
+            loadingState.classList.remove('d-none');
+
+            const formData = new FormData(generateForm);
+
+            try {
+                const headers = {};
+                if (csrfToken && csrfHeader) {
+                    headers[csrfHeader] = csrfToken;
+                }
+
+                const response = await fetch('/api/teacher/ai/generate', {
+                    method: 'POST',
+                    headers: headers,
+                    body: formData
+                });
+
+                const result = await response.json();
+
+                if (response.ok && result.success) {
+                    generatedQuestions = result.data || [];
+                    renderQuestions();
+                    previewContainer.classList.remove('d-none');
+                } else {
+                    showAlert(result.message || "Đã xảy ra lỗi khi tạo câu hỏi bằng AI!");
+                    initialPlaceholder.classList.remove('d-none');
+                }
+            } catch (err) {
+                console.error(err);
+                showAlert("Lỗi kết nối tới máy chủ khi gọi API: " + err.message);
+                initialPlaceholder.classList.remove('d-none');
+            } finally {
+                loadingState.classList.add('d-none');
+                btnSubmit.disabled = false;
+                btnSubmit.innerHTML = '<i class="bi bi-file-earmark-arrow-up" aria-hidden="true"></i> <span>Bắt đầu sinh câu hỏi bằng AI</span>';
+            }
+        });
+
+        function renderQuestions() {
+            const container = document.getElementById('questionsList');
+            container.innerHTML = '';
+
+            document.getElementById('totalCountText').innerText = generatedQuestions.length;
+            updateSelectedCounter();
+
+            generatedQuestions.forEach((q, qIndex) => {
+                const card = document.createElement('div');
+                card.className = 'card ai-card ' + (q.selected ? 'selected' : 'unselected');
+                card.id = `qCard_${qIndex}`;
+
+                const typeBadgeClass = q.questionType === 'SINGLE_CHOICE' ? 'bg-primary-subtle text-primary border border-primary-subtle'
+                    : (q.questionType === 'MULTIPLE_CHOICE' ? 'bg-success-subtle text-success border border-success-subtle' : 'bg-info-subtle text-info border border-info-subtle');
+                const typeName = q.questionType === 'SINGLE_CHOICE' ? '1 đáp án đúng'
+                    : (q.questionType === 'MULTIPLE_CHOICE' ? 'Nhiều đáp án đúng' : 'Đúng / Sai');
+
+                const diffBadgeClass = q.difficultyLevel === 'EASY' ? 'bg-success-subtle text-success'
+                    : (q.difficultyLevel === 'MEDIUM' ? 'bg-warning-subtle text-warning-emphasis' : 'bg-danger-subtle text-danger');
+                const diffName = q.difficultyLevel === 'EASY' ? 'Dễ'
+                    : (q.difficultyLevel === 'MEDIUM' ? 'Trung bình' : 'Khó');
+
+                const isSingleOrTf = (q.questionType === 'SINGLE_CHOICE' || q.questionType === 'TRUE_FALSE');
+                const inputType = isSingleOrTf ? 'radio' : 'checkbox';
+                const inputName = `correctOpt_${qIndex}`;
+
+                let optionsHtml = '';
+                if (q.options && q.options.length > 0) {
+                    optionsHtml = q.options.map((opt, optIndex) => `
+                        <div class="d-flex align-items-center gap-2 mb-2">
+                            <input class="form-check-input mt-0" type="${inputType}" name="${inputName}"
+                                   ${opt.isCorrect ? 'checked' : ''}
+                                   onchange="onOptionCorrectChanged(${qIndex}, ${optIndex}, this)">
+                            <span class="badge ${opt.isCorrect ? 'bg-success text-white' : 'bg-light text-dark border'} option-badge">
+                                ${opt.optionLabel || String.fromCharCode(65 + optIndex)}
+                            </span>
+                            <input type="text" class="form-control form-control-sm" value="${escapeHtml(opt.optionContent || '')}"
+                                   onchange="onOptionContentChanged(${qIndex}, ${optIndex}, this.value)"
+                                   placeholder="Nội dung phương án...">
+                        </div>
+                    `).join('');
+                }
+
+                card.innerHTML = `
+                    <div class="card-header py-3 d-flex justify-content-between align-items-center">
+                        <div class="form-check m-0 d-flex align-items-center gap-2">
+                            <input class="form-check-input" type="checkbox" id="checkQ_${qIndex}"
+                                   ${q.selected ? 'checked' : ''} onchange="onQuestionSelectedChanged(${qIndex}, this.checked)">
+                            <label class="form-check-label fw-semibold text-dark" for="checkQ_${qIndex}">
+                                Câu hỏi số ${qIndex + 1}
+                            </label>
+                        </div>
+                        <div class="d-flex gap-2 align-items-center">
+                            <span class="badge ${typeBadgeClass}">${typeName}</span>
+                            <span class="badge ${diffBadgeClass} border">${diffName}</span>
+                            <button type="button" class="btn btn-outline-danger btn-icon" aria-label="Xóa khỏi danh sách xem trước" title="Xóa khỏi danh sách xem trước" onclick="removeQuestion(${qIndex})">
+                                <i class="bi bi-trash" aria-hidden="true"></i>
+                            </button>
+                        </div>
+                    </div>
+                    <div class="card-body p-3">
+                        <div class="mb-3">
+                            <label class="form-label small fw-medium text-muted mb-1">Nội dung câu hỏi</label>
+                            <textarea class="form-control" rows="2" onchange="onQuestionContentChanged(${qIndex}, this.value)">${escapeHtml(q.content || '')}</textarea>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label small fw-medium text-muted mb-1">Các lựa chọn (Tích chọn đáp án đúng)</label>
+                            <div class="bg-light p-2 rounded-2 border">
+                                ${optionsHtml}
+                            </div>
+                        </div>
+                        <div>
+                            <label class="form-label small fw-medium text-muted mb-1">Lời giải thích / Căn cứ tài liệu</label>
+                            <textarea class="form-control form-control-sm text-muted" rows="2" onchange="onQuestionExplanationChanged(${qIndex}, this.value)" placeholder="Giải thích đáp án...">${escapeHtml(q.explanation || '')}</textarea>
+                        </div>
+                    </div>
+                `;
+
+                container.appendChild(card);
+            });
+        }
+
+        function onQuestionSelectedChanged(qIndex, isSelected) {
+            generatedQuestions[qIndex].selected = isSelected;
+            const card = document.getElementById(`qCard_${qIndex}`);
+            card.classList.toggle('selected', isSelected);
+            card.classList.toggle('unselected', !isSelected);
+            updateSelectedCounter();
+        }
+
+        function onQuestionContentChanged(qIndex, newContent) {
+            generatedQuestions[qIndex].content = newContent;
+        }
+
+        function onQuestionExplanationChanged(qIndex, newExplanation) {
+            generatedQuestions[qIndex].explanation = newExplanation;
+        }
+
+        function onOptionContentChanged(qIndex, optIndex, newContent) {
+            generatedQuestions[qIndex].options[optIndex].optionContent = newContent;
+        }
+
+        function onOptionCorrectChanged(qIndex, optIndex, inputElem) {
+            const q = generatedQuestions[qIndex];
+            const isSingleOrTf = (q.questionType === 'SINGLE_CHOICE' || q.questionType === 'TRUE_FALSE');
+            if (isSingleOrTf) {
+                q.options.forEach((opt, idx) => { opt.isCorrect = (idx === optIndex); });
+            } else {
+                q.options[optIndex].isCorrect = inputElem.checked;
+            }
+            renderQuestions();
+        }
+
+        function removeQuestion(qIndex) {
+            generatedQuestions.splice(qIndex, 1);
+            renderQuestions();
+        }
+
+        function toggleSelectAll(select) {
+            generatedQuestions.forEach(q => q.selected = select);
+            renderQuestions();
+        }
+
+        function updateSelectedCounter() {
+            const count = generatedQuestions.filter(q => q.selected).length;
+            document.getElementById('selectedCountText').innerText = count;
+        }
+
+        async function saveSelectedQuestions() {
+            hideAlert();
+            hideSuccess();
+
+            const subjectId = document.getElementById('subjectSelect').value;
+            const chapterId = document.getElementById('chapterSelect').value;
+
+            if (!subjectId || !chapterId) {
+                showAlert("Vui lòng chọn Môn học và Chương mục trước khi lưu!");
+                return;
+            }
+
+            const selected = generatedQuestions.filter(q => q.selected);
+            if (selected.length === 0) {
+                showAlert("Vui lòng chọn ít nhất 1 câu hỏi để lưu vào Ngân hàng câu hỏi!");
+                return;
+            }
+
+            for (let i = 0; i < selected.length; i++) {
+                const q = selected[i];
+                if (!q.content || !q.content.trim()) {
+                    showAlert(`Câu hỏi số ${i + 1} có nội dung bị để trống!`);
+                    return;
+                }
+                const correctCount = (q.options || []).filter(o => o.isCorrect).length;
+                if (q.questionType === 'SINGLE_CHOICE' && correctCount !== 1) {
+                    showAlert(`Câu hỏi số ${i + 1} (loại 1 đáp án đúng) phải có chính xác 1 đáp án đúng!`);
+                    return;
+                }
+                if (q.questionType === 'MULTIPLE_CHOICE' && correctCount < 2) {
+                    showAlert(`Câu hỏi số ${i + 1} (nhiều đáp án đúng) phải có từ 2 đáp án đúng trở lên!`);
+                    return;
+                }
+                if (q.questionType === 'TRUE_FALSE' && correctCount !== 1) {
+                    showAlert(`Câu hỏi số ${i + 1} (Đúng / Sai) phải có chính xác 1 đáp án đúng!`);
+                    return;
+                }
+            }
+
+            const btnSaveTop = document.getElementById('btnSaveBatch');
+            const btnSaveBottom = document.getElementById('btnSaveBatchBottom');
+            btnSaveTop.disabled = true;
+            btnSaveBottom.disabled = true;
+            btnSaveTop.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span> Đang lưu...';
+
+            const payload = {
+                subjectId: parseInt(subjectId),
+                chapterId: parseInt(chapterId),
+                questions: selected
+            };
+
+            try {
+                const headers = { 'Content-Type': 'application/json' };
+                if (csrfToken && csrfHeader) {
+                    headers[csrfHeader] = csrfToken;
+                }
+
+                const response = await fetch('/api/teacher/ai/save', {
+                    method: 'POST',
+                    headers: headers,
+                    body: JSON.stringify(payload)
+                });
+
+                const result = await response.json();
+
+                if (response.ok && result.success) {
+                    showSuccess(result.message, result.redirectUrl);
+                    generatedQuestions = generatedQuestions.filter(q => !q.selected);
+                    renderQuestions();
+                    window.scrollTo({ top: 0, behavior: 'smooth' });
+                } else {
+                    showAlert(result.message || "Lỗi khi lưu danh sách câu hỏi!");
+                }
+            } catch (err) {
+                console.error(err);
+                showAlert("Lỗi kết nối khi gửi dữ liệu lưu: " + err.message);
+            } finally {
+                btnSaveTop.disabled = false;
+                btnSaveBottom.disabled = false;
+                btnSaveTop.innerHTML = '<i class="bi bi-cloud-arrow-up" aria-hidden="true"></i> <span>Lưu vào ngân hàng</span>';
+            }
+        }
+
+        function showAlert(msg) {
+            const box = document.getElementById('alertBox');
+            document.getElementById('alertMessage').innerText = msg;
+            box.classList.remove('d-none');
+            box.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }
+
+        function hideAlert() {
+            document.getElementById('alertBox').classList.add('d-none');
+        }
+
+        function showSuccess(msg, redirectUrl) {
+            const box = document.getElementById('successBox');
+            document.getElementById('successMessage').innerText = msg;
+            const link = document.getElementById('successLink');
+            if (redirectUrl) {
+                link.href = redirectUrl;
+                link.classList.remove('d-none');
+            } else {
+                link.classList.add('d-none');
+            }
+            box.classList.remove('d-none');
+        }
+
+        function hideSuccess() {
+            document.getElementById('successBox').classList.add('d-none');
+        }
+
+        function escapeHtml(text) {
+            if (!text) return '';
+            return text
+                .replace(/&/g, "&amp;")
+                .replace(/</g, "&lt;")
+                .replace(/>/g, "&gt;")
+                .replace(/"/g, "&quot;")
+                .replace(/'/g, "&#039;");
+        }
+    </script>
+</th:block>
+</body>
+</html>

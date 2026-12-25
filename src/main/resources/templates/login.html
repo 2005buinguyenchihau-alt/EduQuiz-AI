@@ -4,111 +4,135 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Đăng nhập - EduQuiz AI</title>
-    <!-- Bootstrap 5 CSS -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600;700&family=Newsreader:ital,opsz,wght@0,6..72,500;0,6..72,600;0,6..72,700;1,6..72,500&display=swap" rel="stylesheet">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
-    <link rel="stylesheet" th:href="@{/css/main.css}">
-    <style>
-        .login-container {
-            min-height: 100vh;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            background: linear-gradient(135deg, #f0f4f8 0%, #d9e2ec 100%);
-        }
-        .login-card {
-            border-radius: 1rem;
-            border: none;
-            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.08);
-            overflow: hidden;
-            max-width: 460px;
-            width: 100%;
-        }
-    </style>
+    <link rel="stylesheet" th:href="@{/css/app.css}">
 </head>
-<body class="bg-light">
+<body>
+<main class="auth-wrapper">
+    <div class="auth-dossier">
+        <!-- Left Academic Ink Panel -->
+        <aside class="auth-dossier-aside">
+            <div>
+                <a th:href="@{/}" class="text-decoration-none d-inline-flex align-items-center gap-2 mb-4" style="color: var(--paper-bg);">
+                    <span class="brand-mark" style="background-color: var(--paper-bg); color: var(--ink-dark);"><i class="bi bi-mortarboard-fill" aria-hidden="true"></i></span>
+                    <span class="font-serif fw-bold fs-5">EduQuiz AI</span>
+                </a>
 
-<div class="login-container px-3 py-5">
-    <div class="card login-card">
-        <div class="card-header bg-primary text-white text-center py-4">
-            <a th:href="@{/}" class="text-white text-decoration-none d-inline-flex align-items-center">
-                <i class="bi bi-mortarboard-fill fs-2 me-2"></i>
-                <h3 class="mb-0 fw-bold">EduQuiz AI</h3>
-            </a>
-            <p class="mb-0 small text-white-50 mt-1">Đăng nhập hệ thống khảo thí & số hóa</p>
-        </div>
-
-        <div class="card-body p-4 p-md-5">
-            <!-- Alert Messages -->
-            <div th:if="${errorMessage}" class="alert alert-danger d-flex align-items-center alert-dismissible fade show mb-4" role="alert">
-                <i class="bi bi-exclamation-triangle-fill me-2 fs-5"></i>
-                <div th:text="${errorMessage}">Tên đăng nhập hoặc mật khẩu không chính xác!</div>
+                <div class="font-mono-num small text-uppercase mb-2" style="color: #E8BEB5; letter-spacing: 0.06em;">
+                    Cổng xác thực hệ thống
+                </div>
+                <h1 class="h2 fw-semibold mb-3">Quản lý Ngân hàng Câu hỏi &amp; Phòng thi Trực tuyến</h1>
+                <p class="small mb-4" style="color: #D6CFC2; line-height: 1.65;">
+                    Đăng nhập bằng tài khoản được cấp để vào đúng phân hệ Giảng viên, Sinh viên hoặc Quản trị viên.
+                </p>
             </div>
 
-            <div th:if="${logoutMessage}" class="alert alert-success d-flex align-items-center alert-dismissible fade show mb-4" role="alert">
-                <i class="bi bi-check-circle-fill me-2 fs-5"></i>
-                <div th:text="${logoutMessage}">Đăng xuất thành công!</div>
+            <div class="pt-3 border-top border-secondary border-opacity-50 small" style="color: #D6CFC2;">
+                <div class="mb-2"><i class="bi bi-shield-lock me-2" aria-hidden="true"></i>Phiên làm việc bảo vệ bằng Spring Security &amp; BCrypt</div>
+                <div>
+                    <a th:href="@{/}" class="text-decoration-none fw-medium" style="color: #FFFFFF;">
+                        <i class="bi bi-arrow-left me-1" aria-hidden="true"></i>Quay lại trang chủ
+                    </a>
+                </div>
+            </div>
+        </aside>
+
+        <!-- Right Login Sheet -->
+        <section class="auth-dossier-main">
+            <h2 class="h4 font-serif fw-semibold mb-1">Đăng nhập tài khoản</h2>
+            <p class="text-muted small mb-4">Nhập thông tin đăng nhập hoặc chọn một tài khoản mẫu bên dưới để kiểm thử.</p>
+
+            <!-- Alert Messages -->
+            <div th:if="${errorMessage}" class="alert alert-danger d-flex align-items-center py-2 px-3 small mb-3" role="alert">
+                <i class="bi bi-exclamation-circle-fill me-2" aria-hidden="true"></i>
+                <span th:text="${errorMessage}">Tên đăng nhập hoặc mật khẩu không chính xác!</span>
+            </div>
+
+            <div th:if="${logoutMessage}" class="alert alert-success d-flex align-items-center py-2 px-3 small mb-3" role="alert">
+                <i class="bi bi-check-circle-fill me-2" aria-hidden="true"></i>
+                <span th:text="${logoutMessage}">Đăng xuất thành công!</span>
             </div>
 
             <!-- Login Form -->
             <form th:action="@{/login}" method="post">
                 <div class="mb-3">
-                    <label for="username" class="form-label fw-semibold">Tên đăng nhập</label>
+                    <label for="username" class="form-label small fw-semibold text-secondary">Tên đăng nhập</label>
                     <div class="input-group">
-                        <span class="input-group-text"><i class="bi bi-person"></i></span>
-                        <input type="text" class="form-control" id="username" name="username" placeholder="Nhập username" required autofocus>
+                        <span class="input-group-text bg-light border-end-0 text-muted"><i class="bi bi-person" aria-hidden="true"></i></span>
+                        <input type="text" class="form-control border-start-0 ps-1" id="username" name="username"
+                               placeholder="Nhập tên đăng nhập" required autofocus>
                     </div>
                 </div>
 
                 <div class="mb-4">
-                    <label for="password" class="form-label fw-semibold">Mật khẩu</label>
+                    <label for="password" class="form-label small fw-semibold text-secondary">Mật khẩu</label>
                     <div class="input-group">
-                        <span class="input-group-text"><i class="bi bi-lock"></i></span>
-                        <input type="password" class="form-control" id="password" name="password" placeholder="Nhập mật khẩu" required>
+                        <span class="input-group-text bg-light border-end-0 text-muted"><i class="bi bi-lock" aria-hidden="true"></i></span>
+                        <input type="password" class="form-control border-start-0 ps-1" id="password" name="password"
+                               placeholder="Nhập mật khẩu" required>
                     </div>
                 </div>
 
                 <div class="d-grid mb-3">
-                    <button type="submit" class="btn btn-primary py-2 fw-semibold">
-                        <i class="bi bi-box-arrow-in-right me-1"></i> Đăng nhập
+                    <button type="submit" class="btn btn-vermilion py-2">
+                        <i class="bi bi-box-arrow-in-right" aria-hidden="true"></i>
+                        <span>Đăng nhập</span>
                     </button>
-                </div>
-                
-                <div class="text-center">
-                    <a th:href="@{/}" class="text-muted small text-decoration-none">
-                        <i class="bi bi-arrow-left me-1"></i> Quay lại trang chủ
-                    </a>
                 </div>
             </form>
 
-            <hr class="my-4">
+            <hr class="my-4" style="border-color: var(--border-color);">
 
-            <!-- Demo Account Credentials Helper -->
-            <div class="bg-light p-3 rounded-3 border">
-                <div class="d-flex align-items-center justify-content-between mb-2">
-                    <small class="fw-bold text-uppercase text-secondary">Tài khoản demo sẵn có:</small>
+            <!-- Guided 1-Click Demo Role Cards -->
+            <div>
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                    <span class="small fw-semibold text-dark">Tài khoản mẫu theo vai trò</span>
+                    <span class="text-muted" style="font-size: 0.75rem;">Bấm để điền vào ô đăng nhập</span>
                 </div>
-                <div class="d-flex flex-wrap gap-1">
-                    <button type="button" class="btn btn-sm btn-outline-danger" onclick="fillAccount('admin', 'Admin@123')">
-                        Admin
+
+                <div class="d-grid gap-2">
+                    <button type="button" class="demo-role-btn d-flex justify-content-between align-items-center"
+                            onclick="fillAccount('teacher', 'Teacher@123')">
+                        <div>
+                            <div class="fw-semibold small text-dark">Giảng viên (<span class="font-mono-num text-primary">teacher</span>)</div>
+                            <div class="text-muted" style="font-size: 0.75rem;">Soạn câu hỏi, số hóa PDF, tạo đề và xem phổ điểm</div>
+                        </div>
+                        <span class="role-pill role-pill-teacher">Điền sẵn</span>
                     </button>
-                    <button type="button" class="btn btn-sm btn-outline-primary" onclick="fillAccount('teacher', 'Teacher@123')">
-                        Teacher
+
+                    <button type="button" class="demo-role-btn d-flex justify-content-between align-items-center"
+                            onclick="fillAccount('student1', 'Student@123')">
+                        <div>
+                            <div class="fw-semibold small text-dark">Sinh viên (<span class="font-mono-num text-success">student1</span>)</div>
+                            <div class="text-muted" style="font-size: 0.75rem;">Vào phòng thi trực tuyến và xem giải thích đáp án</div>
+                        </div>
+                        <span class="role-pill role-pill-student">Điền sẵn</span>
                     </button>
-                    <button type="button" class="btn btn-sm btn-outline-success" onclick="fillAccount('student1', 'Student@123')">
-                        Student 1
-                    </button>
-                    <button type="button" class="btn btn-sm btn-outline-secondary" onclick="fillAccount('locked_user', 'Locked@123')">
-                        Locked
+
+                    <button type="button" class="demo-role-btn d-flex justify-content-between align-items-center"
+                            onclick="fillAccount('admin', 'Admin@123')">
+                        <div>
+                            <div class="fw-semibold small text-dark">Quản trị viên (<span class="font-mono-num" style="color: var(--accent-vermilion);">admin</span>)</div>
+                            <div class="text-muted" style="font-size: 0.75rem;">Quản lý người dùng và cài đặt kết nối AI</div>
+                        </div>
+                        <span class="role-pill role-pill-admin">Điền sẵn</span>
                     </button>
                 </div>
-                <small class="text-muted d-block mt-2" style="font-size: 0.75rem;">
-                    *Nhấn vào nút để điền nhanh thông tin tài khoản mẫu.
-                </small>
+
+                <div class="mt-2 text-end">
+                    <button type="button" class="btn btn-link btn-sm text-muted p-0 text-decoration-none" style="font-size: 0.75rem;"
+                            onclick="fillAccount('locked_user', 'Locked@123')">
+                        <i class="bi bi-lock me-1" aria-hidden="true"></i>Thử tài khoản bị khóa (<span class="font-mono-num">locked_user</span>)
+                    </button>
+                </div>
             </div>
-        </div>
+        </section>
     </div>
-</div>
+</main>
 
 <script>
     function fillAccount(username, password) {

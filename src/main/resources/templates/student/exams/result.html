@@ -1,0 +1,556 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{fragments/layout :: shell('Kết quả bài thi', 'student-history', 'Kết quả bài thi', ~{::#pageContent}, ~{::#pageHead}, ~{::#pageScripts})}">
+<head>
+    <th:block id="pageHead">
+        <style>
+            .option-box {
+                border: 1px solid var(--border-color);
+                border-radius: 8px;
+                padding: 12px 16px;
+                margin-bottom: 8px;
+            }
+            .option-correct-chosen { background-color: #d1e7dd; border-color: #198754; color: #0f5132; }
+            .option-wrong-chosen { background-color: #f8d7da; border-color: #dc3545; color: #842029; }
+            .option-correct-unchosen { background-color: #f0fdf4; border-color: #22c55e; border-style: dashed; color: #15803d; }
+            .score-circle {
+                width: 100px; height: 100px;
+                border-radius: 50%;
+                display: flex; flex-direction: column;
+                align-items: center; justify-content: center;
+                margin: 0 auto;
+            }
+        </style>
+    </th:block>
+</head>
+<body>
+<div id="pageContent">
+    <nav aria-label="breadcrumb" class="mb-2">
+        <ol class="breadcrumb small mb-0">
+            <li class="breadcrumb-item"><a th:href="@{/student/dashboard}">Tổng quan</a></li>
+            <li class="breadcrumb-item"><a th:href="@{/student/exams}">Kỳ thi</a></li>
+            <li class="breadcrumb-item active" aria-current="page">Kết quả bài thi</li>
+        </ol>
+    </nav>
+
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+        <div>
+            <h1 class="page-header-title">Báo cáo Điểm số &amp; Đánh giá</h1>
+            <p class="page-header-subtitle">Xem lại chi tiết các câu trả lời và lời giải thích cho từng câu hỏi</p>
+        </div>
+        <a th:href="@{/student/history}" class="btn btn-outline-secondary btn-sm">
+            <i class="bi bi-arrow-left me-1"></i> Quay lại Lịch sử
+        </a>
+    </div>
+
+    <!-- Result Overview Card -->
+    <div class="card mb-4 overflow-hidden">
+        <div class="card-header py-3 px-4 d-flex justify-content-between align-items-center">
+            <div>
+                <span class="badge bg-primary-subtle text-primary border border-primary-subtle fw-medium mb-1">
+                    <span th:text="${result.subjectCode} + ' - ' + ${result.subjectName}">INT101</span>
+                </span>
+                <h5 class="fw-bold mb-0" th:text="${result.examTitle}">Tiêu đề đề thi</h5>
+            </div>
+            <div>
+                <span th:if="${result.status.name() == 'SUBMITTED'}" class="badge bg-success-subtle text-success border border-success-subtle px-3 py-2">
+                    <i class="bi bi-check-circle me-1"></i>Đã hoàn thành
+                </span>
+                <span th:if="${result.status.name() == 'TIMEOUT'}" class="badge bg-danger-subtle text-danger border border-danger-subtle px-3 py-2">
+                    <i class="bi bi-stopwatch me-1"></i>Hết giờ (Timeout)
+                </span>
+            </div>
+        </div>
+
+        <div class="card-body p-4">
+            <div class="row align-items-center g-4">
+                <div class="col-md-4 text-center border-end">
+                    <div class="score-circle mb-3"
+                         th:classappend="${result.passed} ? 'bg-success text-white' : 'bg-danger text-white'">
+                        <span class="fs-2 fw-bold lh-1" th:text="${result.totalScore}">8.5</span>
+                        <small class="opacity-75">/ 10</small>
+                    </div>
+                    <div class="mb-2">
+                        <span th:if="${result.passed}" class="badge bg-success px-3 py-2 rounded-pill">KẾT QUẢ: ĐẠT</span>
+                        <span th:unless="${result.passed}" class="badge bg-danger px-3 py-2 rounded-pill">KẾT QUẢ: CHƯA ĐẠT</span>
+                    </div>
+                    <p class="text-muted small mb-0">Điểm chuẩn qua môn: <strong th:text="${result.passScore}">5.0</strong> đ</p>
+                </div>
+
+                <div class="col-md-8">
+                    <div class="row g-3">
+                        <div class="col-sm-6">
+                            <div class="p-3 bg-light rounded-3 border">
+                                <div class="text-muted small mb-1">Số câu trả lời đúng</div>
+                                <h5 class="fw-bold mb-0">
+                                    <span class="text-success" th:text="${result.correctCount}">17</span> /
+                                    <span th:text="${result.totalQuestions}">20</span> câu
+                                </h5>
+                            </div>
+                        </div>
+                        <div class="col-sm-6">
+                            <div class="p-3 bg-light rounded-3 border">
+                                <div class="text-muted small mb-1">Thời gian làm bài</div>
+                                <h5 class="fw-bold mb-0">
+                                    <span th:text="${result.durationSpentSeconds / 60}">35</span> phút
+                                    <span th:text="${result.durationSpentSeconds % 60}">12</span> giây
+                                </h5>
+                            </div>
+                        </div>
+                        <div class="col-sm-6">
+                            <div class="p-3 bg-light rounded-3 border">
+                                <div class="text-muted small mb-1">Bắt đầu thi</div>
+                                <span class="fw-medium small" th:text="${#temporals.format(result.startedAt, 'dd/MM/yyyy HH:mm:ss')}">23/11/2026</span>
+                            </div>
+                        </div>
+                        <div class="col-sm-6">
+                            <div class="p-3 bg-light rounded-3 border">
+                                <div class="text-muted small mb-1">Thời gian nộp bài</div>
+                                <span class="fw-medium small" th:text="${#temporals.format(result.submittedAt, 'dd/MM/yyyy HH:mm:ss')}">23/11/2026</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- AI Weak-Spot Practice Callout -->
+    <div th:if="${result.totalQuestions > 0}"
+         th:with="wrongCount=${result.totalQuestions - result.correctCount}"
+         class="card mb-4 border-0 overflow-hidden"
+         style="background: #0F172A; color: #FFFFFF;">
+        <div class="card-body p-4 d-flex flex-wrap justify-content-between align-items-center gap-3">
+            <div class="d-flex align-items-start gap-3">
+                <div class="d-inline-flex align-items-center justify-content-center rounded-3 flex-shrink-0"
+                     style="width: 44px; height: 44px; background-color: rgba(249, 115, 22, 0.16); color: #F97316;">
+                    <i class="bi bi-stars fs-4"></i>
+                </div>
+                <div>
+                    <div class="d-flex align-items-center gap-2 mb-1">
+                        <span class="badge fw-semibold" style="background-color: #F97316; color: #0F172A;"
+                              th:text="${wrongCount > 0 ? 'Gia sư AI cá nhân hóa' : 'Thử thách nâng cao'}">Gia sư AI</span>
+                    </div>
+                    <h6 class="fw-bold mb-1 text-white"
+                        th:text="${wrongCount > 0 ? 'Ôn lại đúng ' + wrongCount + ' câu vừa làm sai với EduQuiz AI' : 'Xuất sắc! Thử thách câu hỏi vận dụng nâng cao với EduQuiz AI'}">
+                        Ôn lại đúng chỗ vừa sai với EduQuiz AI
+                    </h6>
+                    <p class="small mb-0" style="color: #CBD5E1;"
+                       th:text="${wrongCount > 0 ? 'AI phân tích lỗ hổng kiến thức từ bài làm của bạn và tạo bộ câu hỏi luyện tập mới ngay tại chỗ (không tính vào điểm thi).' : 'Bạn đạt điểm tuyệt đối trên đề thi này. Bấm để AI tạo 3 câu hỏi tình huống khó hơn xoay quanh chủ đề vừa thi.'}">
+                        Mô tả
+                    </p>
+                </div>
+            </div>
+            <button type="button"
+                    id="openWeakSpotPracticeBtn"
+                    class="btn fw-semibold px-3 py-2 flex-shrink-0"
+                    style="background-color: #F97316; color: #0F172A; border: none;"
+                    onclick="openWeakSpotPracticeModal(false)">
+                <i class="bi bi-lightning-charge-fill me-1"></i>
+                <span th:text="${wrongCount > 0 ? 'Luyện tập ngay' : 'Thử thách ngay'}">Luyện tập ngay</span>
+            </button>
+        </div>
+    </div>
+
+    <h6 class="fw-bold mb-3">Xem lại chi tiết từng câu hỏi</h6>
+
+    <div class="vstack gap-3 mb-4">
+        <div th:each="q : ${result.questions}" class="card">
+            <div class="card-header py-3 px-4 d-flex justify-content-between align-items-center">
+                <div class="d-flex align-items-center gap-2">
+                    <span class="badge bg-secondary" th:text="'Câu ' + ${q.questionOrder}">Câu 1</span>
+                    <span th:if="${q.questionType.name() == 'SINGLE_CHOICE'}" class="badge bg-light text-primary border">1 đáp án</span>
+                    <span th:if="${q.questionType.name() == 'MULTIPLE_CHOICE'}" class="badge bg-light text-dark border">Nhiều đáp án</span>
+                    <span th:if="${q.questionType.name() == 'TRUE_FALSE'}" class="badge bg-light text-info border">Đúng/Sai</span>
+                    <span class="text-muted small">(<strong th:text="${q.points}">1.0</strong> điểm)</span>
+                </div>
+                <div>
+                    <span th:if="${q.isCorrect}" class="badge bg-success-subtle text-success border border-success-subtle">
+                        <i class="bi bi-check-lg me-1"></i>Chính xác (+<span th:text="${q.points}">1.0</span> đ)
+                    </span>
+                    <span th:unless="${q.isCorrect}" class="badge bg-danger-subtle text-danger border border-danger-subtle">
+                        <i class="bi bi-x-lg me-1"></i>Chưa đúng (0.0 đ)
+                    </span>
+                </div>
+            </div>
+            <div class="card-body p-4 q-review-body">
+                <h6 class="fw-semibold mb-3 lh-base q-content-text" th:text="${q.content}">Nội dung câu hỏi?</h6>
+
+                <div class="vstack gap-2 mb-3">
+                    <div th:each="opt : ${q.options}"
+                         class="option-box d-flex justify-content-between align-items-center"
+                         th:attr="data-selected=${opt.selectedByStudent}, data-correct=${opt.isCorrectOption}"
+                         th:classappend="${opt.selectedByStudent && opt.isCorrectOption} ? 'option-correct-chosen' : (${opt.selectedByStudent && !opt.isCorrectOption} ? 'option-wrong-chosen' : (${!opt.selectedByStudent && opt.isCorrectOption} ? 'option-correct-unchosen' : ''))">
+                        <div class="d-flex align-items-center gap-2">
+                            <span class="fw-bold opt-label" th:text="${opt.optionLabel} + '.'">A.</span>
+                            <span class="opt-text" th:text="${opt.optionContent}">Nội dung phương án</span>
+                        </div>
+                        <div>
+                            <span th:if="${opt.selectedByStudent && opt.isCorrectOption}" class="badge bg-success">Bạn chọn &bull; Đúng</span>
+                            <span th:if="${opt.selectedByStudent && !opt.isCorrectOption}" class="badge bg-danger">Bạn chọn &bull; Sai</span>
+                            <span th:if="${!opt.selectedByStudent && opt.isCorrectOption}" class="badge bg-success-subtle text-success border border-success">Đáp án đúng</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div th:if="${q.explanation != null && !#strings.isEmpty(q.explanation)}" class="p-2 px-3 rounded-2 bg-light border small text-muted mb-2">
+                    <i class="bi bi-lightbulb text-warning me-1"></i>
+                    <strong class="text-dark">Lời giải thích:</strong>
+                    <span th:text="${q.explanation}"></span>
+                </div>
+
+                <div th:if="${!q.isCorrect}" class="mt-2">
+                    <button type="button"
+                            class="btn btn-outline-primary btn-sm ai-explain-btn"
+                            onclick="explainWrongQuestion(this)">
+                        <i class="bi bi-stars me-1"></i> Hỏi AI giải thích câu sai này
+                    </button>
+                    <div class="ai-explain-box d-none mt-2 p-3 rounded-2 border border-primary-subtle bg-primary-subtle bg-opacity-10 small"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+    <!-- AI Weak-Spot Practice Modal -->
+    <div class="modal fade" id="aiPracticeModal" tabindex="-1" aria-labelledby="aiPracticeModalLabel" aria-hidden="true">
+        <div class="modal-dialog modal-lg modal-dialog-scrollable modal-dialog-centered">
+            <div class="modal-content border-0 shadow">
+                <div class="modal-header text-white" style="background-color: #0F172A;">
+                    <div class="d-flex align-items-center gap-2">
+                        <span class="d-inline-flex align-items-center justify-content-center rounded-2"
+                              style="width: 30px; height: 30px; background-color: #1D4ED8;">
+                            <i class="bi bi-stars text-white"></i>
+                        </span>
+                        <div>
+                            <h6 class="modal-title fw-bold mb-0" id="aiPracticeModalLabel">Ôn tập điểm yếu cùng EduQuiz AI</h6>
+                            <div class="small" style="color: #94A3B8; font-size: 0.75rem;">
+                                Luyện tập tức thì &bull; Không ảnh hưởng điểm bài thi đã nộp
+                            </div>
+                        </div>
+                    </div>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Đóng"></button>
+                </div>
+
+                <div class="modal-body p-4">
+                    <div id="aiPracticeLoading" class="text-center py-5">
+                        <div class="spinner-border text-primary mb-3" style="width: 2.5rem; height: 2.5rem;" role="status"></div>
+                        <h6 class="fw-bold mb-1">EduQuiz AI đang phân tích bài làm của bạn...</h6>
+                        <p class="text-muted small mb-0">Đang tổng hợp các điểm kiến thức cần củng cố và biên soạn câu hỏi luyện tập mới.</p>
+                    </div>
+
+                    <div id="aiPracticeError" class="alert alert-danger d-none mb-0" role="alert">
+                        <i class="bi bi-exclamation-triangle-fill me-2"></i>
+                        <span id="aiPracticeErrorMsg">Không thể tạo bài luyện tập.</span>
+                    </div>
+
+                    <div id="aiPracticeContent" class="d-none">
+                        <div class="p-3 rounded-3 border mb-3" style="background-color: #F8FAFC;">
+                            <div class="fw-semibold text-primary small mb-1">
+                                <i class="bi bi-clipboard2-pulse me-1"></i>Nhận xét trọng tâm từ AI
+                            </div>
+                            <p id="aiPracticeDiagnosis" class="small text-dark mb-2" style="white-space: pre-line;"></p>
+                            <div id="aiPracticeTopics" class="d-flex flex-wrap gap-1"></div>
+                        </div>
+
+                        <div id="aiPracticeScoreBanner" class="alert d-none mb-3 small fw-semibold"></div>
+
+                        <div id="aiPracticeQuestionsList" class="vstack gap-3"></div>
+                    </div>
+                </div>
+
+                <div class="modal-footer bg-light border-top d-flex justify-content-between flex-wrap gap-2">
+                    <button type="button" id="aiPracticeRegenerateBtn" class="btn btn-outline-secondary btn-sm d-none"
+                            onclick="openWeakSpotPracticeModal(true)">
+                        <i class="bi bi-arrow-repeat me-1"></i> Tạo bộ câu mới
+                    </button>
+                    <div class="d-flex gap-2 ms-auto">
+                        <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Đóng</button>
+                        <button type="button" id="aiPracticeCheckBtn" class="btn btn-primary btn-sm fw-semibold px-3 d-none"
+                                onclick="gradeWeakSpotPractice()">
+                            <i class="bi bi-check2-circle me-1"></i> Kiểm tra kết quả
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<th:block id="pageScripts">
+    <script th:inline="javascript">
+        const currentAttemptId = /*[[${result.attemptId}]]*/ 0;
+        let practiceModalInstance = null;
+        let practiceData = null;
+        let isPracticeLoading = false;
+
+        async function openWeakSpotPracticeModal(forceRegenerate) {
+            const modalEl = document.getElementById('aiPracticeModal');
+            if (!practiceModalInstance) {
+                practiceModalInstance = new bootstrap.Modal(modalEl);
+            }
+            practiceModalInstance.show();
+
+            if (practiceData && !forceRegenerate) {
+                return;
+            }
+            if (isPracticeLoading) {
+                return;
+            }
+
+            isPracticeLoading = true;
+            const loadingEl = document.getElementById('aiPracticeLoading');
+            const errorEl = document.getElementById('aiPracticeError');
+            const contentEl = document.getElementById('aiPracticeContent');
+            const checkBtn = document.getElementById('aiPracticeCheckBtn');
+            const regenBtn = document.getElementById('aiPracticeRegenerateBtn');
+            const scoreBanner = document.getElementById('aiPracticeScoreBanner');
+
+            loadingEl.classList.remove('d-none');
+            errorEl.classList.add('d-none');
+            contentEl.classList.add('d-none');
+            checkBtn.classList.add('d-none');
+            regenBtn.classList.add('d-none');
+            scoreBanner.classList.add('d-none');
+
+            try {
+                const csrfToken = document.querySelector('meta[name="_csrf"]')?.getAttribute('content');
+                const csrfHeader = document.querySelector('meta[name="_csrf_header"]')?.getAttribute('content');
+                const headers = { 'Content-Type': 'application/json' };
+                if (csrfToken && csrfHeader) headers[csrfHeader] = csrfToken;
+
+                const res = await fetch(`/api/student/attempts/${currentAttemptId}/ai-practice`, {
+                    method: 'POST',
+                    headers: headers
+                });
+                const data = await res.json().catch(() => null);
+
+                if (res.ok && data && data.success) {
+                    practiceData = data;
+                    renderWeakSpotPractice(data);
+                    contentEl.classList.remove('d-none');
+                    checkBtn.classList.remove('d-none');
+                    checkBtn.disabled = false;
+                    regenBtn.classList.remove('d-none');
+                } else {
+                    document.getElementById('aiPracticeErrorMsg').textContent =
+                        (data && data.message) || 'Không thể tạo bài luyện tập từ AI lúc này.';
+                    errorEl.classList.remove('d-none');
+                    regenBtn.classList.remove('d-none');
+                }
+            } catch (err) {
+                document.getElementById('aiPracticeErrorMsg').textContent = 'Lỗi kết nối tới máy chủ khi gọi AI.';
+                errorEl.classList.remove('d-none');
+                regenBtn.classList.remove('d-none');
+            } finally {
+                loadingEl.classList.add('d-none');
+                isPracticeLoading = false;
+            }
+        }
+
+        function renderWeakSpotPractice(data) {
+            document.getElementById('aiPracticeDiagnosis').textContent = data.diagnosis || '';
+
+            const topicsEl = document.getElementById('aiPracticeTopics');
+            topicsEl.innerHTML = '';
+            (data.weakTopics || []).forEach(topic => {
+                const badge = document.createElement('span');
+                badge.className = 'badge bg-primary-subtle text-primary border border-primary-subtle';
+                badge.textContent = topic;
+                topicsEl.appendChild(badge);
+            });
+
+            const listEl = document.getElementById('aiPracticeQuestionsList');
+            listEl.innerHTML = '';
+            (data.questions || []).forEach((q, idx) => {
+                const card = document.createElement('div');
+                card.className = 'card border practice-q-card';
+                card.dataset.qIndex = String(idx);
+
+                const header = document.createElement('div');
+                header.className = 'card-header py-2 px-3 d-flex justify-content-between align-items-center bg-white';
+                const leftBadge = document.createElement('span');
+                leftBadge.className = 'badge bg-primary';
+                leftBadge.textContent = `Câu luyện tập ${idx + 1}`;
+                const rightBadge = document.createElement('span');
+                rightBadge.className = 'badge bg-light text-muted border';
+                rightBadge.textContent = q.questionType === 'MULTIPLE_CHOICE'
+                    ? 'Nhiều đáp án'
+                    : (q.questionType === 'TRUE_FALSE' ? 'Đúng / Sai' : '1 đáp án');
+                header.appendChild(leftBadge);
+                header.appendChild(rightBadge);
+                card.appendChild(header);
+
+                const body = document.createElement('div');
+                body.className = 'card-body p-3';
+
+                const qTitle = document.createElement('div');
+                qTitle.className = 'fw-semibold small text-dark mb-2';
+                qTitle.textContent = q.content || '';
+                body.appendChild(qTitle);
+
+                const optionsWrap = document.createElement('div');
+                optionsWrap.className = 'vstack gap-2';
+                const isMulti = q.questionType === 'MULTIPLE_CHOICE';
+
+                (q.options || []).forEach((opt, optIdx) => {
+                    const labelEl = document.createElement('label');
+                    labelEl.className = 'd-flex align-items-center gap-2 p-2 rounded border small practice-opt-row';
+                    labelEl.style.cursor = 'pointer';
+                    labelEl.dataset.optIndex = String(optIdx);
+
+                    const input = document.createElement('input');
+                    input.className = 'form-check-input mt-0 flex-shrink-0';
+                    input.type = isMulti ? 'checkbox' : 'radio';
+                    input.name = `practice_q_${idx}`;
+                    input.value = String(optIdx);
+
+                    const textSpan = document.createElement('span');
+                    const strongLabel = document.createElement('strong');
+                    strongLabel.className = 'me-1 text-secondary';
+                    strongLabel.textContent = `${opt.optionLabel || String.fromCharCode(65 + optIdx)}.`;
+                    textSpan.appendChild(strongLabel);
+                    textSpan.appendChild(document.createTextNode(opt.optionContent || opt.content || ''));
+
+                    labelEl.appendChild(input);
+                    labelEl.appendChild(textSpan);
+                    optionsWrap.appendChild(labelEl);
+                });
+                body.appendChild(optionsWrap);
+
+                const feedbackEl = document.createElement('div');
+                feedbackEl.className = 'practice-feedback d-none mt-2 p-2 rounded small border';
+                body.appendChild(feedbackEl);
+
+                card.appendChild(body);
+                listEl.appendChild(card);
+            });
+        }
+
+        function gradeWeakSpotPractice() {
+            if (!practiceData || !Array.isArray(practiceData.questions)) return;
+            const cards = document.querySelectorAll('.practice-q-card');
+            let correctTotal = 0;
+
+            cards.forEach((card, idx) => {
+                const q = practiceData.questions[idx];
+                if (!q || !Array.isArray(q.options)) return;
+
+                const selectedIndices = new Set();
+                card.querySelectorAll('input:checked').forEach(inp => {
+                    selectedIndices.add(parseInt(inp.value, 10));
+                });
+
+                const correctIndices = new Set();
+                q.options.forEach((opt, optIdx) => {
+                    if (opt.isCorrect) correctIndices.add(optIdx);
+                });
+
+                const isCorrect = selectedIndices.size > 0
+                    && selectedIndices.size === correctIndices.size
+                    && [...correctIndices].every(i => selectedIndices.has(i));
+
+                if (isCorrect) correctTotal++;
+
+                card.querySelectorAll('.practice-opt-row').forEach(row => {
+                    const optIdx = parseInt(row.dataset.optIndex, 10);
+                    row.classList.remove('border-success', 'bg-success-subtle', 'border-danger', 'bg-danger-subtle');
+                    if (correctIndices.has(optIdx)) {
+                        row.classList.add('border-success', 'bg-success-subtle');
+                    } else if (selectedIndices.has(optIdx)) {
+                        row.classList.add('border-danger', 'bg-danger-subtle');
+                    }
+                });
+
+                const feedbackEl = card.querySelector('.practice-feedback');
+                feedbackEl.classList.remove('d-none', 'bg-success-subtle', 'border-success', 'text-success-emphasis',
+                    'bg-danger-subtle', 'border-danger', 'text-danger-emphasis');
+                feedbackEl.classList.add(
+                    isCorrect ? 'bg-success-subtle' : 'bg-danger-subtle',
+                    isCorrect ? 'border-success' : 'border-danger'
+                );
+                feedbackEl.textContent = (isCorrect ? 'Chính xác! ' : 'Chưa đúng. ') + (q.explanation || '');
+            });
+
+            const total = practiceData.questions.length;
+            const banner = document.getElementById('aiPracticeScoreBanner');
+            banner.className = 'alert mb-3 small fw-semibold ' +
+                (correctTotal === total ? 'alert-success' : 'alert-info');
+            banner.textContent = `Kết quả luyện tập: Bạn trả lời đúng ${correctTotal}/${total} câu.`;
+            banner.classList.remove('d-none');
+            document.getElementById('aiPracticeCheckBtn').disabled = true;
+        }
+
+        async function explainWrongQuestion(btn) {
+            const body = btn.closest('.q-review-body');
+            const box = body.querySelector('.ai-explain-box');
+            if (box.dataset.loaded === 'true') {
+                box.classList.toggle('d-none');
+                return;
+            }
+
+            const qText = (body.querySelector('.q-content-text')?.innerText || '').trim();
+            const chosen = [];
+            const correct = [];
+            const options = [];
+            body.querySelectorAll('.option-box').forEach(opt => {
+                const label = opt.querySelector('.opt-label')?.innerText || '';
+                const text = opt.querySelector('.opt-text')?.innerText || '';
+                const full = `${label} ${text}`.trim();
+                options.push(full);
+                if (opt.dataset.selected === 'true') chosen.push(full);
+                if (opt.dataset.correct === 'true') correct.push(full);
+            });
+
+            let prompt = '[Xem lại kết quả sau khi đã nộp bài] Hãy giải thích ngắn gọn (3-5 câu) bằng tiếng Việt vì sao đáp án đúng là chính xác và chỉ ra chỗ dễ nhầm ở lựa chọn của tôi:\n'
+                + 'Câu hỏi: ' + qText + '\n'
+                + 'Các phương án: ' + options.join(' | ') + '\n'
+                + 'Tôi chọn: ' + (chosen.length ? chosen.join(', ') : '(Chưa chọn)') + '\n'
+                + 'Đáp án đúng: ' + correct.join(', ');
+            if (prompt.length > 1900) {
+                prompt = prompt.substring(0, 1900);
+            }
+
+            btn.disabled = true;
+            const originalHtml = btn.innerHTML;
+            btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span> Đang hỏi AI...';
+            box.classList.remove('d-none');
+            box.innerHTML = '<span class="text-muted">Đang phân tích câu hỏi...</span>';
+
+            try {
+                const csrfToken = document.querySelector('meta[name="_csrf"]')?.getAttribute('content');
+                const csrfHeader = document.querySelector('meta[name="_csrf_header"]')?.getAttribute('content');
+                const headers = { 'Content-Type': 'application/json' };
+                if (csrfToken && csrfHeader) headers[csrfHeader] = csrfToken;
+
+                const res = await fetch('/api/ai/assistant/chat', {
+                    method: 'POST',
+                    headers: headers,
+                    body: JSON.stringify({ message: prompt })
+                });
+                const data = await res.json();
+                if (res.ok && data.success) {
+                    box.dataset.loaded = 'true';
+                    box.innerHTML = '';
+                    const title = document.createElement('div');
+                    title.className = 'fw-semibold text-primary mb-1';
+                    title.innerHTML = '<i class="bi bi-stars me-1"></i>Giải thích từ EduQuiz AI';
+                    const content = document.createElement('div');
+                    content.style.whiteSpace = 'pre-line';
+                    content.textContent = data.reply;
+                    box.appendChild(title);
+                    box.appendChild(content);
+                    btn.innerHTML = '<i class="bi bi-eye-slash me-1"></i> Ẩn/hiện giải thích AI';
+                } else {
+                    box.innerHTML = '<span class="text-danger">' + (data.message || 'Không thể lấy giải thích từ AI lúc này.') + '</span>';
+                    btn.innerHTML = originalHtml;
+                }
+            } catch (err) {
+                box.innerHTML = '<span class="text-danger">Lỗi kết nối khi gọi Trợ lý AI.</span>';
+                btn.innerHTML = originalHtml;
+            } finally {
+                btn.disabled = false;
+            }
+        }
+    </script>
+</th:block>
+</body>
+</html>

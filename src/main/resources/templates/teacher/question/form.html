@@ -1,0 +1,397 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{fragments/layout :: shell(${isEdit ? 'Chỉnh sửa câu hỏi' : 'Thêm câu hỏi mới'}, 'teacher-questions', ${isEdit ? 'Chỉnh sửa câu hỏi' : 'Soạn câu hỏi mới'}, ~{::#pageContent}, ~{::#pageHead}, ~{::#pageScripts})}">
+<head>
+    <th:block id="pageHead">
+        <style>
+            .option-row { transition: background-color 0.2s ease; }
+            .option-row:hover { background-color: #f8fafc; }
+            .option-badge {
+                width: 30px; height: 30px;
+                display: flex; align-items: center; justify-content: center;
+                font-weight: 600; border-radius: 50%;
+            }
+        </style>
+    </th:block>
+</head>
+<body>
+<div id="pageContent">
+    <nav aria-label="breadcrumb" class="mb-3">
+        <ol class="breadcrumb small">
+            <li class="breadcrumb-item"><a th:href="@{/teacher/dashboard}">Tổng quan</a></li>
+            <li class="breadcrumb-item"><a th:href="@{/teacher/questions}">Ngân hàng câu hỏi</a></li>
+            <li class="breadcrumb-item active" aria-current="page" th:text="${isEdit ? 'Chỉnh sửa #' + questionForm.id : 'Thêm mới'}">Thao tác</li>
+        </ol>
+    </nav>
+
+    <div class="row justify-content-center">
+        <div class="col-lg-10">
+            <div th:if="${errorMessage}" class="alert alert-danger alert-dismissible fade show mb-4" role="alert">
+                <i class="bi bi-exclamation-triangle-fill me-2"></i>
+                <span th:text="${errorMessage}"></span>
+                <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+            </div>
+
+            <div class="card">
+                <div class="card-header py-3 px-4">
+                    <h5 class="fw-bold mb-0">
+                        <i th:class="${isEdit ? 'bi bi-pencil-square text-primary me-2' : 'bi bi-plus-circle text-primary me-2'}"></i>
+                        <span th:text="${isEdit ? 'Chỉnh sửa câu hỏi #' + questionForm.id : 'Soạn thảo câu hỏi trắc nghiệm mới'}"></span>
+                    </h5>
+                </div>
+
+                <div class="card-body p-4">
+                    <form th:action="${isEdit} ? @{/teacher/questions/{id}/edit(id=${questionForm.id})} : @{/teacher/questions/create}"
+                          th:object="${questionForm}"
+                          method="post"
+                          id="questionForm">
+
+                        <!-- Row 1: Môn học & Chương mục -->
+                        <div class="row g-3 mb-3">
+                            <div class="col-md-6">
+                                <label for="subjectSelect" class="form-label fw-semibold small">
+                                    Môn học giảng dạy <span class="text-danger">*</span>
+                                </label>
+                                <select class="form-select" id="subjectSelect" th:field="*{subjectId}"
+                                        th:classappend="${#fields.hasErrors('subjectId')} ? 'is-invalid'">
+                                    <option value="">-- Chọn môn học --</option>
+                                    <option th:each="sub : ${subjects}"
+                                            th:value="${sub.id}"
+                                            th:text="${sub.subjectCode + ' - ' + sub.subjectName}">
+                                    </option>
+                                </select>
+                                <div class="invalid-feedback" th:if="${#fields.hasErrors('subjectId')}" th:errors="*{subjectId}"></div>
+                            </div>
+
+                            <div class="col-md-6">
+                                <label for="chapterSelect" class="form-label fw-semibold small">
+                                    Chương mục / Chủ đề <span class="text-danger">*</span>
+                                </label>
+                                <select class="form-select" id="chapterSelect" th:field="*{chapterId}"
+                                        th:classappend="${#fields.hasErrors('chapterId')} ? 'is-invalid'">
+                                    <option value="">-- Chọn chương mục --</option>
+                                    <option th:each="ch : ${chapters}"
+                                            th:value="${ch.id}"
+                                            th:text="${'Chương ' + ch.chapterNumber + ': ' + ch.chapterTitle}">
+                                    </option>
+                                </select>
+                                <div class="invalid-feedback" th:if="${#fields.hasErrors('chapterId')}" th:errors="*{chapterId}"></div>
+                            </div>
+                        </div>
+
+                        <!-- Row 2: Loại câu hỏi, Độ khó & Trạng thái -->
+                        <div class="row g-3 mb-3">
+                            <div class="col-md-5">
+                                <label for="questionTypeSelect" class="form-label fw-semibold small">
+                                    Loại câu hỏi <span class="text-danger">*</span>
+                                </label>
+                                <select class="form-select" id="questionTypeSelect" th:field="*{questionType}"
+                                        th:classappend="${#fields.hasErrors('questionType')} ? 'is-invalid'">
+                                    <option th:each="t : ${questionTypes}" th:value="${t}" th:text="${t.displayName}"></option>
+                                </select>
+                                <div class="invalid-feedback" th:if="${#fields.hasErrors('questionType')}" th:errors="*{questionType}"></div>
+                            </div>
+
+                            <div class="col-md-4">
+                                <label for="difficultySelect" class="form-label fw-semibold small">
+                                    Độ khó <span class="text-danger">*</span>
+                                </label>
+                                <select class="form-select" id="difficultySelect" th:field="*{difficultyLevel}"
+                                        th:classappend="${#fields.hasErrors('difficultyLevel')} ? 'is-invalid'">
+                                    <option th:each="lvl : ${difficultyLevels}" th:value="${lvl}" th:text="${lvl.displayName}"></option>
+                                </select>
+                                <div class="invalid-feedback" th:if="${#fields.hasErrors('difficultyLevel')}" th:errors="*{difficultyLevel}"></div>
+                            </div>
+
+                            <div class="col-md-3 d-flex flex-column justify-content-center">
+                                <label class="form-label fw-semibold small mb-2">Trạng thái</label>
+                                <div class="form-check form-switch">
+                                    <input class="form-check-input" type="checkbox" role="switch" id="activeSwitch" th:field="*{active}">
+                                    <label class="form-check-label small" for="activeSwitch" id="activeSwitchLabel">Đang kích hoạt</label>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Row 3: Nội dung câu hỏi -->
+                        <div class="mb-4">
+                            <label for="questionContent" class="form-label fw-semibold small">
+                                Nội dung câu hỏi <span class="text-danger">*</span>
+                            </label>
+                            <textarea class="form-control" id="questionContent" rows="4" th:field="*{content}"
+                                      placeholder="Nhập nội dung câu hỏi trắc nghiệm chi tiết..."
+                                      th:classappend="${#fields.hasErrors('content')} ? 'is-invalid'"></textarea>
+                            <div class="invalid-feedback" th:if="${#fields.hasErrors('content')}" th:errors="*{content}"></div>
+                        </div>
+
+                        <!-- Row 4: Options -->
+                        <div class="p-3 mb-4 rounded-3 border bg-light bg-opacity-50">
+                            <div class="d-flex justify-content-between align-items-center mb-3">
+                                <div>
+                                    <h6 class="fw-bold mb-1">Danh sách phương án trả lời</h6>
+                                    <span class="badge bg-white text-secondary border small" id="typeInstructionBadge">
+                                        Chọn 1 ô tròn tương ứng với đáp án đúng duy nhất
+                                    </span>
+                                </div>
+                                <button type="button" class="btn btn-outline-primary btn-sm" id="addOptionBtn">
+                                    <i class="bi bi-plus-lg me-1"></i> Thêm phương án
+                                </button>
+                            </div>
+
+                            <div class="text-danger small mb-2" th:if="${#fields.hasErrors('options')}" th:errors="*{options}"></div>
+
+                            <div id="optionsContainer" class="d-flex flex-column gap-2">
+                                <div class="option-row p-2 rounded border bg-white d-flex align-items-center gap-2"
+                                     th:each="opt, stat : *{options}"
+                                     th:attr="data-index=${stat.index}">
+
+                                    <input type="hidden" th:field="*{options[__${stat.index}__].id}" />
+                                    <input type="hidden" class="option-label-input" th:field="*{options[__${stat.index}__].optionLabel}" />
+
+                                    <span class="option-badge bg-primary-subtle text-primary border border-primary-subtle"
+                                          th:text="${opt.optionLabel != null ? opt.optionLabel : stat.index == 0 ? 'A' : stat.index == 1 ? 'B' : stat.index == 2 ? 'C' : 'D'}">A</span>
+
+                                    <div class="form-check m-0 ps-4" title="Đánh dấu đáp án đúng">
+                                        <input type="checkbox"
+                                               class="form-check-input correct-toggle"
+                                               th:field="*{options[__${stat.index}__].correct}"
+                                               style="cursor: pointer; width: 1.3em; height: 1.3em;" />
+                                    </div>
+
+                                    <div class="flex-grow-1">
+                                        <input type="text"
+                                               class="form-control form-control-sm option-content-input"
+                                               th:field="*{options[__${stat.index}__].content}"
+                                               placeholder="Nhập nội dung phương án..."
+                                               th:classappend="${#fields.hasErrors('options[' + stat.index + '].content')} ? 'is-invalid'" />
+                                        <div class="invalid-feedback small"
+                                             th:if="${#fields.hasErrors('options[' + stat.index + '].content')}"
+                                             th:errors="*{options[__${stat.index}__].content}"></div>
+                                    </div>
+
+                                    <button type="button" class="btn btn-outline-danger btn-icon remove-option-btn" title="Xóa phương án này">
+                                        <i class="bi bi-trash"></i>
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Row 5: Giải thích -->
+                        <div class="mb-4">
+                            <label for="questionExplanation" class="form-label fw-semibold small">
+                                Lời giải / Giải thích đáp án (Tùy chọn)
+                            </label>
+                            <textarea class="form-control" id="questionExplanation" rows="3" th:field="*{explanation}"
+                                      placeholder="Nhập giải thích chi tiết lý do chọn đáp án đúng..."></textarea>
+                            <small class="text-muted">Giải thích sẽ hiển thị cho sinh viên sau khi hoàn thành bài thi.</small>
+                        </div>
+
+                        <div class="d-flex justify-content-end gap-2 pt-3 border-top">
+                            <a th:href="@{/teacher/questions}" class="btn btn-outline-secondary btn-sm px-3">Hủy bỏ</a>
+                            <button type="submit" class="btn btn-primary btn-sm px-4 fw-medium">
+                                <i class="bi bi-check2 me-1"></i>
+                                <span th:text="${isEdit ? 'Lưu thay đổi' : 'Tạo câu hỏi'}">Lưu</span>
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<th:block id="pageScripts">
+    <script>
+        document.addEventListener('DOMContentLoaded', function () {
+            const subjectSelect = document.getElementById('subjectSelect');
+            const chapterSelect = document.getElementById('chapterSelect');
+            const questionTypeSelect = document.getElementById('questionTypeSelect');
+            const optionsContainer = document.getElementById('optionsContainer');
+            const addOptionBtn = document.getElementById('addOptionBtn');
+            const typeInstructionBadge = document.getElementById('typeInstructionBadge');
+            const activeSwitch = document.getElementById('activeSwitch');
+            const activeSwitchLabel = document.getElementById('activeSwitchLabel');
+
+            const LABELS = ['A', 'B', 'C', 'D', 'E', 'F'];
+
+            if (subjectSelect) {
+                subjectSelect.addEventListener('change', function () {
+                    const subjectId = this.value;
+                    const currentChapterId = chapterSelect.value;
+                    chapterSelect.innerHTML = '<option value="">-- Đang tải chương mục... --</option>';
+
+                    if (!subjectId) {
+                        chapterSelect.innerHTML = '<option value="">-- Chọn môn học trước --</option>';
+                        return;
+                    }
+
+                    fetch(`/teacher/api/chapters?subjectId=${subjectId}`)
+                        .then(res => res.json())
+                        .then(data => {
+                            chapterSelect.innerHTML = '<option value="">-- Chọn chương mục --</option>';
+                            if (data.length === 0) {
+                                chapterSelect.innerHTML = '<option value="">-- Môn học chưa có chương mục nào --</option>';
+                            } else {
+                                data.forEach(ch => {
+                                    const opt = document.createElement('option');
+                                    opt.value = ch.id;
+                                    opt.textContent = `Chương ${ch.chapterNumber}: ${ch.chapterTitle}`;
+                                    if (ch.id == currentChapterId) opt.selected = true;
+                                    chapterSelect.appendChild(opt);
+                                });
+                            }
+                        })
+                        .catch(err => {
+                            console.error('Lỗi nạp chương:', err);
+                            chapterSelect.innerHTML = '<option value="">-- Lỗi tải danh sách chương --</option>';
+                        });
+                });
+            }
+
+            if (activeSwitch && activeSwitchLabel) {
+                activeSwitch.addEventListener('change', function () {
+                    activeSwitchLabel.textContent = this.checked ? 'Đang kích hoạt' : 'Ngừng hoạt động';
+                });
+            }
+
+            function updateQuestionTypeBehavior() {
+                const type = questionTypeSelect.value;
+                if (type === 'SINGLE_CHOICE') {
+                    typeInstructionBadge.textContent = 'Chọn 1 ô tương ứng với đáp án đúng duy nhất';
+                    addOptionBtn.style.display = optionsContainer.children.length >= 6 ? 'none' : 'inline-block';
+                    enforceSingleChoice();
+                } else if (type === 'MULTIPLE_CHOICE') {
+                    typeInstructionBadge.textContent = 'Chọn 1 hoặc nhiều ô tương ứng với các đáp án đúng';
+                    addOptionBtn.style.display = optionsContainer.children.length >= 6 ? 'none' : 'inline-block';
+                } else if (type === 'TRUE_FALSE') {
+                    typeInstructionBadge.textContent = 'Cố định 2 phương án Đúng và Sai (chọn 1 đáp án đúng)';
+                    addOptionBtn.style.display = 'none';
+                    setupTrueFalseOptions();
+                }
+                updateRemoveButtons();
+            }
+
+            function setupTrueFalseOptions() {
+                while (optionsContainer.children.length > 2) {
+                    optionsContainer.removeChild(optionsContainer.lastElementChild);
+                }
+                while (optionsContainer.children.length < 2) {
+                    addOptionRow();
+                }
+                const rows = optionsContainer.querySelectorAll('.option-row');
+                if (rows.length >= 2) {
+                    const inputA = rows[0].querySelector('.option-content-input');
+                    const inputB = rows[1].querySelector('.option-content-input');
+                    if (!inputA.value) inputA.value = 'Đúng';
+                    if (!inputB.value) inputB.value = 'Sai';
+                }
+                enforceSingleChoice();
+                reindexOptions();
+            }
+
+            function enforceSingleChoice() {
+                const toggles = optionsContainer.querySelectorAll('.correct-toggle');
+                let foundFirst = false;
+                toggles.forEach(toggle => {
+                    if (toggle.checked) {
+                        if (!foundFirst) {
+                            foundFirst = true;
+                        } else {
+                            toggle.checked = false;
+                        }
+                    }
+                });
+            }
+
+            optionsContainer.addEventListener('change', function (e) {
+                if (e.target.classList.contains('correct-toggle')) {
+                    const type = questionTypeSelect.value;
+                    if (type === 'SINGLE_CHOICE' || type === 'TRUE_FALSE') {
+                        if (e.target.checked) {
+                            optionsContainer.querySelectorAll('.correct-toggle').forEach(t => {
+                                if (t !== e.target) t.checked = false;
+                            });
+                        }
+                    }
+                }
+            });
+
+            function reindexOptions() {
+                const rows = optionsContainer.querySelectorAll('.option-row');
+                rows.forEach((row, index) => {
+                    const label = LABELS[index] || `O${index + 1}`;
+                    row.setAttribute('data-index', index);
+                    const badge = row.querySelector('.option-badge');
+                    if (badge) badge.textContent = label;
+                    const labelInput = row.querySelector('.option-label-input');
+                    if (labelInput) {
+                        labelInput.value = label;
+                        labelInput.name = `options[${index}].optionLabel`;
+                    }
+                    const contentInput = row.querySelector('.option-content-input');
+                    if (contentInput) contentInput.name = `options[${index}].content`;
+                    const correctToggle = row.querySelector('.correct-toggle');
+                    if (correctToggle) correctToggle.name = `options[${index}].correct`;
+                });
+                updateRemoveButtons();
+                if (questionTypeSelect.value !== 'TRUE_FALSE') {
+                    addOptionBtn.style.display = rows.length >= 6 ? 'none' : 'inline-block';
+                }
+            }
+
+            function updateRemoveButtons() {
+                const rows = optionsContainer.querySelectorAll('.option-row');
+                const type = questionTypeSelect.value;
+                const canRemove = rows.length > 2 && type !== 'TRUE_FALSE';
+                rows.forEach(row => {
+                    const removeBtn = row.querySelector('.remove-option-btn');
+                    if (removeBtn) removeBtn.style.visibility = canRemove ? 'visible' : 'hidden';
+                });
+            }
+
+            function addOptionRow() {
+                const count = optionsContainer.children.length;
+                if (count >= 6) return;
+                const nextLabel = LABELS[count] || 'F';
+                const row = document.createElement('div');
+                row.className = 'option-row p-2 rounded border bg-white d-flex align-items-center gap-2';
+                row.setAttribute('data-index', count);
+                row.innerHTML = `
+                    <input type="hidden" name="options[${count}].id" value="" />
+                    <input type="hidden" class="option-label-input" name="options[${count}].optionLabel" value="${nextLabel}" />
+                    <span class="option-badge bg-primary-subtle text-primary border border-primary-subtle">${nextLabel}</span>
+                    <div class="form-check m-0 ps-4" title="Đánh dấu đáp án đúng">
+                        <input type="checkbox" class="form-check-input correct-toggle" name="options[${count}].correct" value="true"
+                               style="cursor: pointer; width: 1.3em; height: 1.3em;" />
+                    </div>
+                    <div class="flex-grow-1">
+                        <input type="text" class="form-control form-control-sm option-content-input"
+                               name="options[${count}].content" placeholder="Nhập nội dung phương án..." />
+                    </div>
+                    <button type="button" class="btn btn-outline-danger btn-icon remove-option-btn" title="Xóa phương án này">
+                        <i class="bi bi-trash"></i>
+                    </button>
+                `;
+                optionsContainer.appendChild(row);
+                reindexOptions();
+            }
+
+            addOptionBtn.addEventListener('click', addOptionRow);
+            optionsContainer.addEventListener('click', function (e) {
+                const btn = e.target.closest('.remove-option-btn');
+                if (btn) {
+                    const row = btn.closest('.option-row');
+                    if (row && optionsContainer.children.length > 2) {
+                        row.remove();
+                        reindexOptions();
+                    }
+                }
+            });
+
+            questionTypeSelect.addEventListener('change', updateQuestionTypeBehavior);
+            updateQuestionTypeBehavior();
+            reindexOptions();
+        });
+    </script>
+</th:block>
+</body>
+</html>

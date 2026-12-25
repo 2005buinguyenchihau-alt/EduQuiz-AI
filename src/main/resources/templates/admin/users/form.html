@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{fragments/layout :: shell(${isEdit ? 'Cập nhật tài khoản' : 'Thêm tài khoản mới'}, ${isEdit ? 'admin-users' : 'admin-users-create'}, ${isEdit ? 'Cập nhật tài khoản' : 'Thêm tài khoản mới'}, ~{::#pageContent}, null, null)}">
+<body>
+<div id="pageContent">
+    <div class="row justify-content-center">
+        <div class="col-lg-7">
+            <!-- Breadcrumb -->
+            <nav aria-label="breadcrumb" class="mb-3">
+                <ol class="breadcrumb small">
+                    <li class="breadcrumb-item"><a th:href="@{/admin/dashboard}">Tổng quan</a></li>
+                    <li class="breadcrumb-item"><a th:href="@{/admin/users}">Quản lý người dùng</a></li>
+                    <li class="breadcrumb-item active" aria-current="page" th:text="${isEdit ? 'Cập nhật' : 'Thêm mới'}">Thao tác</li>
+                </ol>
+            </nav>
+
+            <!-- Error Alert -->
+            <div th:if="${errorMessage}" class="alert alert-danger alert-dismissible fade show mb-4" role="alert">
+                <i class="bi bi-exclamation-triangle-fill me-2"></i> <span th:text="${errorMessage}"></span>
+                <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+            </div>
+
+            <div class="card">
+                <div class="card-header py-3 px-4">
+                    <h5 class="fw-bold mb-0">
+                        <i th:class="${isEdit ? 'bi bi-pencil-square text-primary' : 'bi bi-person-plus text-primary'} + ' me-2'"></i>
+                        <span th:text="${isEdit ? 'Cập nhật thông tin tài khoản' : 'Thêm tài khoản người dùng mới'}">Tiêu đề</span>
+                    </h5>
+                </div>
+                <div class="card-body p-4">
+                    <form th:action="${isEdit ? '/admin/users/' + userForm.id + '/edit' : '/admin/users/create'}"
+                          th:object="${userForm}" method="post">
+
+                        <!-- Username -->
+                        <div class="mb-3">
+                            <label class="form-label small fw-medium text-muted">Tên đăng nhập (Username) <span class="text-danger">*</span></label>
+                            <input th:if="${!isEdit}" type="text" th:field="*{username}" class="form-control"
+                                   th:classappend="${#fields.hasErrors('username')} ? 'is-invalid' : ''"
+                                   placeholder="Ví dụ: teacher01, student01...">
+                            <input th:if="${isEdit}" type="text" th:field="*{username}" class="form-control bg-light" readonly>
+                            <div class="invalid-feedback" th:errors="*{username}">Lỗi tên đăng nhập</div>
+                            <small th:if="${isEdit}" class="text-muted">Tên đăng nhập là định danh cố định không thể chỉnh sửa.</small>
+                        </div>
+
+                        <!-- Password (Create only) -->
+                        <div th:if="${!isEdit}" class="mb-3">
+                            <label class="form-label small fw-medium text-muted">Mật khẩu khởi tạo <span class="text-danger">*</span></label>
+                            <input type="password" th:field="*{password}" class="form-control"
+                                   th:classappend="${#fields.hasErrors('password')} ? 'is-invalid' : ''"
+                                   placeholder="Tối thiểu 6 ký tự...">
+                            <div class="invalid-feedback" th:errors="*{password}">Lỗi mật khẩu</div>
+                        </div>
+
+                        <!-- Full Name -->
+                        <div class="mb-3">
+                            <label class="form-label small fw-medium text-muted">Họ và tên đầy đủ <span class="text-danger">*</span></label>
+                            <input type="text" th:field="*{fullName}" class="form-control"
+                                   th:classappend="${#fields.hasErrors('fullName')} ? 'is-invalid' : ''"
+                                   placeholder="Ví dụ: Nguyễn Văn A">
+                            <div class="invalid-feedback" th:errors="*{fullName}">Lỗi họ tên</div>
+                        </div>
+
+                        <!-- Email -->
+                        <div class="mb-3">
+                            <label class="form-label small fw-medium text-muted">Địa chỉ Email <span class="text-danger">*</span></label>
+                            <input type="email" th:field="*{email}" class="form-control"
+                                   th:classappend="${#fields.hasErrors('email')} ? 'is-invalid' : ''"
+                                   placeholder="Ví dụ: nguyenvana@eduquiz.vn">
+                            <div class="invalid-feedback" th:errors="*{email}">Lỗi email</div>
+                        </div>
+
+                        <div class="row g-3 mb-4">
+                            <div class="col-md-6">
+                                <label class="form-label small fw-medium text-muted">Vai trò hệ thống <span class="text-danger">*</span></label>
+                                <select th:field="*{roleName}" class="form-select" th:classappend="${#fields.hasErrors('roleName')} ? 'is-invalid' : ''">
+                                    <option th:each="r : ${roles}" th:value="${r.name()}"
+                                            th:text="${r.name() == 'ROLE_ADMIN' ? 'Quản trị viên (Admin)' : (r.name() == 'ROLE_TEACHER' ? 'Giảng viên (Teacher)' : 'Sinh viên (Student)')}">Vai trò</option>
+                                </select>
+                                <div class="invalid-feedback" th:errors="*{roleName}">Lỗi vai trò</div>
+                            </div>
+
+                            <div class="col-md-6">
+                                <label class="form-label small fw-medium text-muted">Trạng thái tài khoản <span class="text-danger">*</span></label>
+                                <select th:field="*{status}" class="form-select" th:classappend="${#fields.hasErrors('status')} ? 'is-invalid' : ''">
+                                    <option th:each="st : ${statuses}" th:value="${st.name()}"
+                                            th:text="${st.name() == 'ACTIVE' ? 'Hoạt động (Active)' : 'Bị khóa (Locked)'}">Trạng thái</option>
+                                </select>
+                                <div class="invalid-feedback" th:errors="*{status}">Lỗi trạng thái</div>
+                            </div>
+                        </div>
+
+                        <div class="d-flex justify-content-end gap-2 pt-3 border-top">
+                            <a th:href="@{/admin/users}" class="btn btn-outline-secondary btn-sm px-3">Hủy bỏ</a>
+                            <button type="submit" class="btn btn-primary btn-sm px-4 fw-medium">
+                                <i class="bi bi-check2 me-1"></i>
+                                <span th:text="${isEdit ? 'Lưu thay đổi' : 'Tạo tài khoản'}">Lưu</span>
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+</body>
+</html>

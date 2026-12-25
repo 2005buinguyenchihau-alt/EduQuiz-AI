@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{fragments/layout :: shell('Chi tiết bài làm sinh viên', 'teacher-exams', 'Chi tiết bài làm sinh viên', ~{::#pageContent}, ~{::#pageHead}, null)}">
+<head>
+    <th:block id="pageHead">
+        <style>
+            .option-box {
+                border: 1px solid var(--border-color);
+                border-radius: 8px;
+                padding: 12px 16px;
+                margin-bottom: 8px;
+            }
+            .option-correct-chosen { background-color: #d1e7dd; border-color: #198754; color: #0f5132; }
+            .option-wrong-chosen { background-color: #f8d7da; border-color: #dc3545; color: #842029; }
+            .option-correct-unchosen { background-color: #f0fdf4; border-color: #22c55e; border-style: dashed; color: #15803d; }
+            .score-circle {
+                width: 96px; height: 96px;
+                border-radius: 50%;
+                display: flex; flex-direction: column;
+                align-items: center; justify-content: center;
+                margin: 0 auto;
+            }
+        </style>
+    </th:block>
+</head>
+<body>
+<div id="pageContent">
+    <nav aria-label="breadcrumb" class="mb-2">
+        <ol class="breadcrumb small mb-0">
+            <li class="breadcrumb-item"><a th:href="@{/teacher/dashboard}">Tổng quan</a></li>
+            <li class="breadcrumb-item"><a th:href="@{/teacher/exams}">Quản lý Đề thi</a></li>
+            <li class="breadcrumb-item"><a th:href="@{'/teacher/exams/' + ${examId} + '/results'}">Thống kê &amp; Bảng điểm</a></li>
+            <li class="breadcrumb-item active" aria-current="page">Chi tiết bài làm</li>
+        </ol>
+    </nav>
+
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+        <div>
+            <h1 class="page-header-title">Chi tiết bài làm sinh viên</h1>
+            <p class="page-header-subtitle">Xem phương án sinh viên đã lựa chọn, đáp án đối chiếu và lời giải thích</p>
+        </div>
+        <a th:href="@{'/teacher/exams/' + ${examId} + '/results'}" class="btn btn-outline-secondary btn-sm">
+            <i class="bi bi-arrow-left me-1"></i> Quay lại Bảng điểm
+        </a>
+    </div>
+
+    <!-- Overview Card -->
+    <div class="card mb-4 overflow-hidden">
+        <div class="card-header py-3 px-4 d-flex justify-content-between align-items-center">
+            <div>
+                <span class="badge bg-primary-subtle text-primary border border-primary-subtle fw-medium mb-1">
+                    <span th:text="${result.subjectCode} + ' - ' + ${result.subjectName}">Môn học</span>
+                </span>
+                <h5 class="fw-bold mb-0" th:text="${result.examTitle}">Tiêu đề đề thi</h5>
+            </div>
+            <div>
+                <span th:if="${result.status.name() == 'SUBMITTED'}" class="badge bg-success-subtle text-success border border-success-subtle px-3 py-2">
+                    <i class="bi bi-check-circle me-1"></i>Đã nộp bài
+                </span>
+                <span th:if="${result.status.name() == 'TIMEOUT'}" class="badge bg-danger-subtle text-danger border border-danger-subtle px-3 py-2">
+                    <i class="bi bi-stopwatch me-1"></i>Hết giờ (Timeout)
+                </span>
+            </div>
+        </div>
+
+        <div class="card-body p-4">
+            <div class="row align-items-center g-4">
+                <div class="col-md-4 text-center border-end">
+                    <div class="score-circle mb-3"
+                         th:classappend="${result.passed} ? 'bg-success text-white' : 'bg-danger text-white'">
+                        <span class="fs-2 fw-bold lh-1" th:text="${result.totalScore}">8.5</span>
+                        <small class="opacity-75">/ 10</small>
+                    </div>
+                    <div>
+                        <span th:if="${result.passed}" class="badge bg-success px-3 py-2 rounded-pill">ĐẠT TIÊU CHUẨN</span>
+                        <span th:unless="${result.passed}" class="badge bg-danger px-3 py-2 rounded-pill">CHƯA ĐẠT</span>
+                    </div>
+                    <small class="text-muted d-block mt-2">Điểm chuẩn: <strong th:text="${result.passScore}">5.0</strong> đ</small>
+                </div>
+
+                <div class="col-md-8">
+                    <div class="row g-3">
+                        <div class="col-sm-6">
+                            <div class="p-3 bg-light rounded-3 border">
+                                <div class="text-muted small mb-1">Số câu đúng</div>
+                                <h5 class="fw-bold mb-0">
+                                    <span class="text-success" th:text="${result.correctCount}">17</span> /
+                                    <span th:text="${result.totalQuestions}">20</span> câu
+                                </h5>
+                            </div>
+                        </div>
+                        <div class="col-sm-6">
+                            <div class="p-3 bg-light rounded-3 border">
+                                <div class="text-muted small mb-1">Thời gian làm bài</div>
+                                <h5 class="fw-bold mb-0">
+                                    <span th:text="${result.durationSpentSeconds / 60}">35</span> phút
+                                    <span th:text="${result.durationSpentSeconds % 60}">12</span> giây
+                                </h5>
+                            </div>
+                        </div>
+                        <div class="col-sm-6">
+                            <div class="p-3 bg-light rounded-3 border">
+                                <div class="text-muted small mb-1">Thời gian bắt đầu</div>
+                                <span class="fw-medium small" th:text="${#temporals.format(result.startedAt, 'dd/MM/yyyy HH:mm:ss')}">23/11/2026</span>
+                            </div>
+                        </div>
+                        <div class="col-sm-6">
+                            <div class="p-3 bg-light rounded-3 border">
+                                <div class="text-muted small mb-1">Thời gian nộp bài</div>
+                                <span class="fw-medium small" th:text="${#temporals.format(result.submittedAt, 'dd/MM/yyyy HH:mm:ss')}">23/11/2026</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <h6 class="fw-bold mb-3">Chi tiết từng câu hỏi trong bài làm</h6>
+
+    <div class="vstack gap-3 mb-4">
+        <div th:each="q : ${result.questions}" class="card">
+            <div class="card-header py-3 px-4 d-flex justify-content-between align-items-center">
+                <div class="d-flex align-items-center gap-2">
+                    <span class="badge bg-secondary" th:text="'Câu ' + ${q.questionOrder}">Câu 1</span>
+                    <span th:if="${q.questionType.name() == 'SINGLE_CHOICE'}" class="badge bg-light text-primary border">1 đáp án</span>
+                    <span th:if="${q.questionType.name() == 'MULTIPLE_CHOICE'}" class="badge bg-light text-dark border">Nhiều đáp án</span>
+                    <span th:if="${q.questionType.name() == 'TRUE_FALSE'}" class="badge bg-light text-info border">Đúng/Sai</span>
+                    <span class="text-muted small">(<strong th:text="${q.points}">1.0</strong> điểm)</span>
+                </div>
+                <div>
+                    <span th:if="${q.isCorrect}" class="badge bg-success-subtle text-success border border-success-subtle">
+                        <i class="bi bi-check-lg me-1"></i>Đúng (+<span th:text="${q.points}">1.0</span> đ)
+                    </span>
+                    <span th:unless="${q.isCorrect}" class="badge bg-danger-subtle text-danger border border-danger-subtle">
+                        <i class="bi bi-x-lg me-1"></i>Sai (0.0 đ)
+                    </span>
+                </div>
+            </div>
+
+            <div class="card-body p-4">
+                <h6 class="fw-semibold mb-3 lh-base" th:text="${q.content}">Nội dung câu hỏi</h6>
+
+                <div class="vstack gap-2 mb-3">
+                    <div th:each="opt : ${q.options}"
+                         class="option-box d-flex justify-content-between align-items-center"
+                         th:classappend="${opt.selectedByStudent && opt.isCorrectOption} ? 'option-correct-chosen' : (${opt.selectedByStudent && !opt.isCorrectOption} ? 'option-wrong-chosen' : (${!opt.selectedByStudent && opt.isCorrectOption} ? 'option-correct-unchosen' : ''))">
+                        <div class="d-flex align-items-center gap-2">
+                            <span class="fw-bold" th:text="${opt.optionLabel} + '.'">A.</span>
+                            <span th:text="${opt.optionContent}">Nội dung phương án</span>
+                        </div>
+                        <div>
+                            <span th:if="${opt.selectedByStudent && opt.isCorrectOption}" class="badge bg-success">Sinh viên chọn &bull; Đúng</span>
+                            <span th:if="${opt.selectedByStudent && !opt.isCorrectOption}" class="badge bg-danger">Sinh viên chọn &bull; Sai</span>
+                            <span th:if="${!opt.selectedByStudent && opt.isCorrectOption}" class="badge bg-success-subtle text-success border border-success">Đáp án đúng</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div th:if="${q.explanation != null && !#strings.isEmpty(q.explanation)}" class="p-2 px-3 rounded-2 bg-light border small text-muted">
+                    <i class="bi bi-lightbulb text-warning me-1"></i>
+                    <strong class="text-dark">Giải thích:</strong>
+                    <span th:text="${q.explanation}"></span>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+</body>
+</html>

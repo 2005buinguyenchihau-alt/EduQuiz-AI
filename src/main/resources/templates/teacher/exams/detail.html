@@ -1,0 +1,583 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{fragments/layout :: shell(${exam.title + ' - Chi tiết Đề thi'}, 'teacher-exams', 'Chi tiết Đề thi', ~{::#pageContent}, ~{::#pageHead}, ~{::#pageScripts})}">
+<head>
+    <th:block id="pageHead">
+        <style>
+            .matrix-rule-row {
+                background-color: #F8FAFC;
+                border: 1px solid var(--border-color);
+                border-radius: 8px;
+                padding: 12px;
+                margin-bottom: 10px;
+            }
+            .question-card {
+                border-left: 3px solid var(--accent-primary) !important;
+            }
+        </style>
+    </th:block>
+</head>
+<body>
+<div id="pageContent">
+    <nav aria-label="breadcrumb" class="mb-3">
+        <ol class="breadcrumb small">
+            <li class="breadcrumb-item"><a th:href="@{/teacher/dashboard}">Tổng quan</a></li>
+            <li class="breadcrumb-item"><a th:href="@{/teacher/exams}">Quản lý Đề thi</a></li>
+            <li class="breadcrumb-item active" aria-current="page" th:text="${exam.title}">Chi tiết đề thi</li>
+        </ol>
+    </nav>
+
+    <div th:if="${successMessage}" class="alert alert-success alert-dismissible fade show mb-3" role="alert">
+        <i class="bi bi-check-circle-fill me-2"></i>
+        <span th:text="${successMessage}"></span>
+        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+    </div>
+
+    <div th:if="${errorMessage}" class="alert alert-danger alert-dismissible fade show mb-3" role="alert">
+        <i class="bi bi-exclamation-triangle-fill me-2"></i>
+        <span th:text="${errorMessage}"></span>
+        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+    </div>
+
+    <div id="jsAlertBox" class="alert alert-danger d-none alert-dismissible fade show mb-3" role="alert">
+        <i class="bi bi-exclamation-triangle-fill me-2"></i>
+        <span id="jsAlertMsg"></span>
+        <button type="button" class="btn-close" onclick="document.getElementById('jsAlertBox').classList.add('d-none')"></button>
+    </div>
+
+    <!-- Exam Overview Card -->
+    <div class="card mb-4">
+        <div class="card-body p-4">
+            <div class="d-flex flex-wrap justify-content-between align-items-start gap-3">
+                <div>
+                    <div class="d-flex align-items-center gap-2 mb-2">
+                        <span class="badge bg-primary-subtle text-primary border border-primary-subtle fw-semibold" th:text="${exam.subjectCode + ' - ' + exam.subjectName}">CS101</span>
+                        <span th:if="${exam.status.name() == 'DRAFT'}" class="badge bg-secondary-subtle text-secondary border">Bản nháp (DRAFT)</span>
+                        <span th:if="${exam.status.name() == 'PUBLISHED'}" class="badge bg-success-subtle text-success border border-success-subtle">Đang mở thi (PUBLISHED)</span>
+                        <span th:if="${exam.status.name() == 'CLOSED'}" class="badge bg-light text-dark border">Đã đóng (CLOSED)</span>
+                    </div>
+                    <h4 class="fw-bold mb-2" th:text="${exam.title}">Kiểm tra Giữa kỳ</h4>
+                    <p class="text-muted small mb-3" th:text="${exam.description != null ? exam.description : 'Không có mô tả chi tiết.'}">Mô tả</p>
+
+                    <div class="d-flex flex-wrap gap-4 text-muted small">
+                        <div><i class="bi bi-clock me-1 text-primary"></i> Thời lượng: <strong class="text-dark" th:text="${exam.durationMinutes + ' phút'}">45 phút</strong></div>
+                        <div><i class="bi bi-patch-question me-1 text-primary"></i> Tổng số câu: <strong class="text-dark" th:text="${exam.totalQuestions + ' câu'}">0 câu</strong></div>
+                        <div><i class="bi bi-award me-1 text-primary"></i> Điểm đạt: <strong class="text-dark" th:text="${exam.passScore + '/10'}">5.0/10</strong></div>
+                        <div><i class="bi bi-shuffle me-1 text-primary"></i> Xáo trộn: <strong class="text-dark" th:text="${exam.shuffleQuestions ? 'Bật' : 'Tắt'}">Bật</strong></div>
+                        <div><i class="bi bi-people me-1 text-primary"></i> Lượt nộp bài: <strong class="text-dark" th:text="${exam.attemptCount}">0</strong></div>
+                    </div>
+                </div>
+
+                <div class="d-flex flex-wrap gap-2">
+                    <a th:if="${exam.status.name() == 'PUBLISHED' || exam.status.name() == 'CLOSED'}"
+                       th:href="@{'/teacher/exams/' + ${exam.id} + '/results'}"
+                       class="btn btn-primary btn-sm fw-medium">
+                        <i class="bi bi-graph-up me-1"></i> Xem kết quả &amp; phổ điểm
+                    </a>
+
+                    <a th:if="${exam.canEdit}" th:href="@{'/teacher/exams/' + ${exam.id} + '/edit'}" class="btn btn-outline-secondary btn-sm">
+                        <i class="bi bi-pencil me-1"></i> Sửa thông tin
+                    </a>
+
+                    <form th:if="${exam.canPublish}" th:action="@{'/teacher/exams/' + ${exam.id} + '/publish'}" method="post" class="m-0"
+                          onsubmit="return confirm('Bạn có chắc chắn muốn PHÁT HÀNH đề thi này? Sinh viên sẽ có thể làm bài và bạn sẽ không thể chỉnh sửa câu hỏi sau khi phát hành!')">
+                        <button type="submit" class="btn btn-success btn-sm fw-medium">
+                            <i class="bi bi-send-check me-1"></i> Phát hành đề thi
+                        </button>
+                    </form>
+
+                    <form th:if="${exam.canClose}" th:action="@{'/teacher/exams/' + ${exam.id} + '/close'}" method="post" class="m-0"
+                          onsubmit="return confirm('Bạn có chắc chắn muốn ĐÓNG đề thi? Sinh viên sẽ không thể vào làm bài nữa.')">
+                        <button type="submit" class="btn btn-dark btn-sm fw-medium">
+                            <i class="bi bi-lock me-1"></i> Đóng đề thi
+                        </button>
+                    </form>
+
+                    <form th:if="${exam.canDelete}" th:action="@{'/teacher/exams/' + ${exam.id} + '/delete'}" method="post" class="m-0"
+                          onsubmit="return confirm('Bạn có chắc chắn muốn XÓA vĩnh viễn đề thi này?')">
+                        <button type="submit" class="btn btn-outline-danger btn-icon" data-bs-toggle="tooltip" title="Xóa đề thi">
+                            <i class="bi bi-trash"></i>
+                        </button>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div th:if="${exam.status.name() != 'DRAFT'}" class="alert alert-info mb-4 small">
+        <i class="bi bi-info-circle-fill me-2"></i>
+        Đề thi đang ở trạng thái <strong><span th:text="${exam.status.displayName}"></span></strong>. Danh sách câu hỏi đã được khóa cố định nhằm bảo vệ tính toàn vẹn khảo thí.
+    </div>
+
+    <!-- Questions Section -->
+    <div class="card">
+        <div class="card-header py-3 px-4 d-flex flex-wrap justify-content-between align-items-center gap-2">
+            <ul class="nav nav-pills card-header-pills" id="examTabs" role="tablist">
+                <li class="nav-item" role="presentation">
+                    <button class="nav-link active fw-medium btn-sm" id="tab-questions-btn" data-bs-toggle="pill" data-bs-target="#tab-questions" type="button" role="tab">
+                        <i class="bi bi-list-ol me-1"></i> Danh sách câu hỏi (<span id="totalQuestionsCount" th:text="${exam.totalQuestions}">0</span>)
+                    </button>
+                </li>
+                <li th:if="${exam.canEdit}" class="nav-item" role="presentation">
+                    <button class="nav-link fw-medium btn-sm" id="tab-matrix-btn" data-bs-toggle="pill" data-bs-target="#tab-matrix" type="button" role="tab">
+                        <i class="bi bi-grid-3x3-gap me-1"></i> Bốc ngẫu nhiên theo Ma trận
+                    </button>
+                </li>
+            </ul>
+
+            <div th:if="${exam.canEdit}">
+                <button type="button" class="btn btn-outline-primary btn-sm" onclick="openManualPickerModal()">
+                    <i class="bi bi-plus-circle me-1"></i> Chọn câu hỏi thủ công
+                </button>
+            </div>
+        </div>
+
+        <div class="card-body p-4">
+            <div class="tab-content" id="examTabsContent">
+                <!-- TAB 1 -->
+                <div class="tab-pane fade show active" id="tab-questions" role="tabpanel">
+                    <div th:if="${exam.questions.empty}" class="text-center py-5 text-muted">
+                        <i class="bi bi-journal-x fs-2 d-block mb-2"></i>
+                        Đề thi này hiện chưa có câu hỏi nào.
+                        <div th:if="${exam.canEdit}" class="mt-3">
+                            <button type="button" class="btn btn-primary btn-sm me-2" onclick="openManualPickerModal()">
+                                <i class="bi bi-plus-circle me-1"></i> Chọn câu hỏi thủ công
+                            </button>
+                            <button type="button" class="btn btn-outline-primary btn-sm" onclick="switchToMatrixTab()">
+                                <i class="bi bi-grid-3x3-gap me-1"></i> Bốc theo Ma trận
+                            </button>
+                        </div>
+                    </div>
+
+                    <div th:unless="${exam.questions.empty}" class="d-flex flex-column gap-3" id="questionsContainer">
+                        <div th:each="q, stat : ${exam.questions}" class="card question-card p-3" th:id="'qCard_' + ${q.questionId}">
+                            <div class="d-flex justify-content-between align-items-start mb-2">
+                                <div class="d-flex flex-wrap gap-1 align-items-center">
+                                    <span class="badge bg-primary" th:text="'Câu ' + ${q.questionOrder}">Câu 1</span>
+                                    <span class="badge bg-light text-dark border" th:text="${q.chapterTitle}">Chương 1</span>
+                                    <span th:if="${q.difficultyLevel.name() == 'EASY'}" class="badge bg-success-subtle text-success border border-success-subtle">Dễ</span>
+                                    <span th:if="${q.difficultyLevel.name() == 'MEDIUM'}" class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle">Trung bình</span>
+                                    <span th:if="${q.difficultyLevel.name() == 'HARD'}" class="badge bg-danger-subtle text-danger border border-danger-subtle">Khó</span>
+                                    <span class="badge bg-light text-muted border" th:text="${q.points + ' điểm'}">1.0 điểm</span>
+                                </div>
+                                <button th:if="${exam.canEdit}" type="button" class="btn btn-outline-danger btn-icon"
+                                        th:attr="onclick='removeQuestionFromExam(' + ${q.questionId} + ')'"
+                                        data-bs-toggle="tooltip" title="Xóa câu hỏi khỏi đề thi">
+                                    <i class="bi bi-trash"></i>
+                                </button>
+                            </div>
+                            <div class="fw-medium text-dark mb-2" th:text="${q.content}">Nội dung câu hỏi?</div>
+                            <div th:if="${!q.options.empty}" class="small text-muted bg-light p-2 rounded-2">
+                                <div th:each="opt : ${q.options}" th:text="${opt}" class="mb-1">A. Lựa chọn</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- TAB 2 -->
+                <div th:if="${exam.canEdit}" class="tab-pane fade" id="tab-matrix" role="tabpanel">
+                    <div class="row g-4">
+                        <div class="col-lg-7">
+                            <h6 class="fw-bold mb-2">Thiết lập các dòng quy tắc ma trận</h6>
+                            <p class="text-muted small mb-3">
+                                Bốc ngẫu nhiên theo ma trận sẽ thay thế toàn bộ danh sách câu hỏi hiện có trong đề thi bản nháp này.
+                            </p>
+
+                            <form id="matrixForm">
+                                <div id="matrixRulesContainer"></div>
+                                <div class="d-flex justify-content-between align-items-center mt-3">
+                                    <button type="button" class="btn btn-outline-secondary btn-sm" onclick="addMatrixRow()">
+                                        <i class="bi bi-plus-lg me-1"></i> Thêm dòng quy tắc
+                                    </button>
+                                    <button type="button" id="btnGenerateMatrix" class="btn btn-primary btn-sm fw-medium" onclick="submitMatrixGenerate()">
+                                        <i class="bi bi-magic me-1"></i> Bắt đầu bốc câu hỏi theo ma trận
+                                    </button>
+                                </div>
+                            </form>
+                        </div>
+
+                        <div class="col-lg-5">
+                            <div class="card bg-light">
+                                <div class="card-header py-2">
+                                    <h6 class="fw-bold mb-0 small">Kho câu hỏi khả dụng hiện tại</h6>
+                                </div>
+                                <div class="card-body p-3 small" id="stockStatsContainer">
+                                    <div class="text-center py-3 text-muted">
+                                        <span class="spinner-border spinner-border-sm me-1"></span> Đang tải thống kê kho...
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal Chọn câu hỏi thủ công -->
+    <div class="modal fade" id="manualPickerModal" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+            <div class="modal-content border-0 shadow">
+                <div class="modal-header border-bottom">
+                    <h6 class="modal-title fw-bold">
+                        <i class="bi bi-check2-square text-primary me-2"></i>Chọn câu hỏi thủ công vào đề thi
+                    </h6>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body p-3">
+                    <div class="row g-2 mb-3 bg-light p-2 rounded-2 border">
+                        <div class="col-md-4">
+                            <select id="modalFilterChapter" class="form-select form-select-sm" onchange="loadAvailableQuestions()">
+                                <option value="">Tất cả chương học</option>
+                                <option th:each="ch : ${chapters}" th:value="${ch.id}" th:text="${'Chương ' + ch.chapterNumber + ': ' + ch.chapterTitle}">Chương 1</option>
+                            </select>
+                        </div>
+                        <div class="col-md-3">
+                            <select id="modalFilterDiff" class="form-select form-select-sm" onchange="loadAvailableQuestions()">
+                                <option value="">Tất cả độ khó</option>
+                                <option th:each="d : ${difficultyLevels}" th:value="${d.name()}" th:text="${d.displayName}">Dễ</option>
+                            </select>
+                        </div>
+                        <div class="col-md-5">
+                            <div class="input-group input-group-sm">
+                                <input type="text" id="modalFilterKeyword" class="form-control" placeholder="Từ khóa tìm kiếm..." onkeyup="if(event.key==='Enter') loadAvailableQuestions()">
+                                <button class="btn btn-outline-secondary" type="button" onclick="loadAvailableQuestions()">
+                                    <i class="bi bi-search"></i>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div id="modalQuestionsList" class="d-flex flex-column gap-2" style="max-height: 400px; overflow-y: auto;">
+                        <div class="text-center py-4 text-muted">
+                            <span class="spinner-border spinner-border-sm me-1"></span> Đang tải câu hỏi...
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer border-top bg-light d-flex justify-content-between">
+                    <span class="text-muted small">Đã chọn: <strong id="modalSelectedCount" class="text-primary">0</strong> câu</span>
+                    <div class="d-flex gap-2">
+                        <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Đóng</button>
+                        <button type="button" id="btnConfirmAddManual" class="btn btn-primary btn-sm fw-medium px-3" onclick="submitManualQuestions()">
+                            <i class="bi bi-plus-circle me-1"></i> Thêm vào đề thi
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<th:block id="pageScripts">
+    <script th:inline="javascript">
+        const examId = /*[[${exam.id}]]*/ 1;
+        const chaptersData = /*[[${chapters}]]*/ [];
+        const csrfToken = document.querySelector('meta[name="_csrf"]')?.getAttribute('content');
+        const csrfHeader = document.querySelector('meta[name="_csrf_header"]')?.getAttribute('content');
+
+        let manualPickerModalInstance = null;
+        let availableQuestionsList = [];
+
+        document.addEventListener('DOMContentLoaded', function() {
+            manualPickerModalInstance = new bootstrap.Modal(document.getElementById('manualPickerModal'));
+            loadMatrixStats();
+            addMatrixRow();
+            addMatrixRow();
+        });
+
+        function switchToMatrixTab() {
+            const matrixTabBtn = document.getElementById('tab-matrix-btn');
+            if (matrixTabBtn) {
+                bootstrap.Tab.getOrCreateInstance(matrixTabBtn).show();
+            }
+        }
+
+        async function removeQuestionFromExam(questionId) {
+            if (!confirm("Bạn có chắc chắn muốn xóa câu hỏi này khỏi đề thi?")) {
+                return;
+            }
+            try {
+                const headers = {};
+                if (csrfToken && csrfHeader) headers[csrfHeader] = csrfToken;
+                const response = await fetch(`/api/teacher/exams/${examId}/questions/${questionId}`, {
+                    method: 'DELETE',
+                    headers: headers
+                });
+                const res = await response.json();
+                if (response.ok && res.success) {
+                    window.location.reload();
+                } else {
+                    showJsAlert(res.message || "Lỗi khi xóa câu hỏi!");
+                }
+            } catch (err) {
+                console.error(err);
+                showJsAlert("Lỗi kết nối máy chủ: " + err.message);
+            }
+        }
+
+        function openManualPickerModal() {
+            manualPickerModalInstance.show();
+            loadAvailableQuestions();
+        }
+
+        async function loadAvailableQuestions() {
+            const container = document.getElementById('modalQuestionsList');
+            container.innerHTML = '<div class="text-center py-4 text-muted"><span class="spinner-border spinner-border-sm me-1"></span> Đang tải...</div>';
+
+            const chapterId = document.getElementById('modalFilterChapter').value;
+            const difficultyLevel = document.getElementById('modalFilterDiff').value;
+            const keyword = document.getElementById('modalFilterKeyword').value;
+
+            const params = new URLSearchParams();
+            if (chapterId) params.append('chapterId', chapterId);
+            if (difficultyLevel) params.append('difficultyLevel', difficultyLevel);
+            if (keyword) params.append('keyword', keyword);
+
+            try {
+                const response = await fetch(`/api/teacher/exams/${examId}/available-questions?` + params.toString());
+                if (response.ok) {
+                    availableQuestionsList = await response.json();
+                    renderModalQuestions();
+                } else {
+                    container.innerHTML = '<div class="text-danger text-center py-3">Lỗi khi tải danh sách câu hỏi.</div>';
+                }
+            } catch (err) {
+                console.error(err);
+                container.innerHTML = '<div class="text-danger text-center py-3">Lỗi kết nối máy chủ.</div>';
+            }
+        }
+
+        function renderModalQuestions() {
+            const container = document.getElementById('modalQuestionsList');
+            container.innerHTML = '';
+            document.getElementById('modalSelectedCount').innerText = '0';
+
+            if (availableQuestionsList.length === 0) {
+                container.innerHTML = '<div class="text-center py-4 text-muted">Không tìm thấy câu hỏi khả dụng nào phù hợp bộ lọc.</div>';
+                return;
+            }
+
+            availableQuestionsList.forEach(q => {
+                const div = document.createElement('div');
+                div.className = 'p-2 border rounded-2 d-flex align-items-start gap-2 ' + (q.inExam ? 'bg-light opacity-50' : 'bg-white');
+
+                const diffBadge = q.difficultyLevel === 'EASY' ? '<span class="badge bg-success-subtle text-success border">Dễ</span>'
+                                : (q.difficultyLevel === 'MEDIUM' ? '<span class="badge bg-warning-subtle text-warning-emphasis border">TB</span>'
+                                : '<span class="badge bg-danger-subtle text-danger border">Khó</span>');
+
+                div.innerHTML = `
+                    <input class="form-check-input mt-1 modal-q-check" type="checkbox" value="${q.id}"
+                           ${q.inExam ? 'disabled checked' : ''} onchange="updateModalSelectedCount()">
+                    <div class="flex-grow-1 small">
+                        <div class="d-flex align-items-center gap-1 mb-1">
+                            <span class="badge bg-light text-dark border">${escapeHtml(q.chapterTitle || 'Chương')}</span>
+                            ${diffBadge}
+                            ${q.inExam ? '<span class="badge bg-secondary-subtle text-muted">Đã có trong đề</span>' : ''}
+                        </div>
+                        <div class="fw-medium text-dark">${escapeHtml(q.content)}</div>
+                    </div>
+                `;
+                container.appendChild(div);
+            });
+        }
+
+        function updateModalSelectedCount() {
+            const checked = document.querySelectorAll('.modal-q-check:checked:not(:disabled)');
+            document.getElementById('modalSelectedCount').innerText = checked.length;
+        }
+
+        async function submitManualQuestions() {
+            const checked = document.querySelectorAll('.modal-q-check:checked:not(:disabled)');
+            const ids = Array.from(checked).map(c => parseInt(c.value));
+
+            if (ids.length === 0) {
+                alert("Vui lòng tích chọn ít nhất 1 câu hỏi để thêm vào đề!");
+                return;
+            }
+
+            const btn = document.getElementById('btnConfirmAddManual');
+            btn.disabled = true;
+            btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span> Đang thêm...';
+
+            try {
+                const headers = { 'Content-Type': 'application/json' };
+                if (csrfToken && csrfHeader) headers[csrfHeader] = csrfToken;
+
+                const response = await fetch(`/api/teacher/exams/${examId}/manual-questions`, {
+                    method: 'POST',
+                    headers: headers,
+                    body: JSON.stringify({ examId: examId, questionIds: ids })
+                });
+
+                const res = await response.json();
+                if (response.ok && res.success) {
+                    window.location.reload();
+                } else {
+                    alert(res.message || "Lỗi khi thêm câu hỏi!");
+                }
+            } catch (err) {
+                console.error(err);
+                alert("Lỗi kết nối máy chủ: " + err.message);
+            } finally {
+                btn.disabled = false;
+                btn.innerHTML = '<i class="bi bi-plus-circle me-1"></i> Thêm vào đề thi';
+            }
+        }
+
+        let ruleIndexCounter = 0;
+
+        function addMatrixRow() {
+            const container = document.getElementById('matrixRulesContainer');
+            if (!container) return;
+            const rowId = `matrixRow_${ruleIndexCounter++}`;
+
+            let chapterOptions = '<option value="">-- Toàn môn học --</option>';
+            chaptersData.forEach(ch => {
+                chapterOptions += `<option value="${ch.id}">Chương ${ch.chapterNumber}: ${escapeHtml(ch.chapterTitle)}</option>`;
+            });
+
+            const row = document.createElement('div');
+            row.className = 'matrix-rule-row row g-2 align-items-center';
+            row.id = rowId;
+            row.innerHTML = `
+                <div class="col-md-5">
+                    <label class="form-label small fw-medium text-muted mb-1">Chương mục</label>
+                    <select class="form-select form-select-sm rule-chapter">${chapterOptions}</select>
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label small fw-medium text-muted mb-1">Mức độ</label>
+                    <select class="form-select form-select-sm rule-diff">
+                        <option value="EASY">Dễ (Nhận biết)</option>
+                        <option value="MEDIUM" selected>Trung bình</option>
+                        <option value="HARD">Khó (Vận dụng)</option>
+                    </select>
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label small fw-medium text-muted mb-1">Số lượng câu</label>
+                    <input type="number" class="form-control form-control-sm rule-count" value="5" min="1" max="50">
+                </div>
+                <div class="col-md-1 text-end pt-3">
+                    <button type="button" class="btn btn-outline-danger btn-icon" title="Xóa dòng" onclick="document.getElementById('${rowId}').remove()">
+                        <i class="bi bi-x-lg"></i>
+                    </button>
+                </div>
+            `;
+            container.appendChild(row);
+        }
+
+        async function submitMatrixGenerate() {
+            const rows = document.querySelectorAll('.matrix-rule-row');
+            if (rows.length === 0) {
+                showJsAlert("Vui lòng thêm ít nhất một dòng quy tắc ma trận!");
+                return;
+            }
+
+            if (!confirm("Bốc câu hỏi theo ma trận sẽ THAY THẾ toàn bộ câu hỏi hiện có trong đề thi này. Bạn có chắc chắn muốn tiếp tục?")) {
+                return;
+            }
+
+            const rules = [];
+            for (let r of rows) {
+                const chapterVal = r.querySelector('.rule-chapter').value;
+                const diffVal = r.querySelector('.rule-diff').value;
+                const countVal = parseInt(r.querySelector('.rule-count').value);
+
+                if (!countVal || countVal < 1) {
+                    showJsAlert("Số lượng câu hỏi trong mỗi dòng quy tắc phải lớn hơn 0!");
+                    return;
+                }
+
+                rules.push({
+                    chapterId: chapterVal ? parseInt(chapterVal) : null,
+                    difficultyLevel: diffVal,
+                    questionCount: countVal
+                });
+            }
+
+            const btn = document.getElementById('btnGenerateMatrix');
+            btn.disabled = true;
+            btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span> Đang bốc câu hỏi...';
+
+            try {
+                const headers = { 'Content-Type': 'application/json' };
+                if (csrfToken && csrfHeader) headers[csrfHeader] = csrfToken;
+
+                const response = await fetch(`/api/teacher/exams/${examId}/matrix-generate`, {
+                    method: 'POST',
+                    headers: headers,
+                    body: JSON.stringify({ examId: examId, rules: rules })
+                });
+
+                const res = await response.json();
+                if (response.ok && res.success) {
+                    window.location.reload();
+                } else {
+                    showJsAlert(res.message || "Lỗi khi sinh đề theo ma trận!");
+                }
+            } catch (err) {
+                console.error(err);
+                showJsAlert("Lỗi kết nối máy chủ: " + err.message);
+            } finally {
+                btn.disabled = false;
+                btn.innerHTML = '<i class="bi bi-magic me-1"></i> Bắt đầu bốc câu hỏi theo ma trận';
+            }
+        }
+
+        async function loadMatrixStats() {
+            const container = document.getElementById('stockStatsContainer');
+            if (!container) return;
+
+            try {
+                const response = await fetch(`/api/teacher/exams/${examId}/matrix-stats`);
+                if (response.ok) {
+                    const data = await response.json();
+                    let html = `
+                        <div class="mb-3 p-2 bg-white rounded border">
+                            <strong>Toàn môn (${escapeHtml(data.subjectName)}):</strong>
+                            <div class="d-flex flex-wrap gap-2 mt-1">
+                                <span class="badge bg-success-subtle text-success border">Dễ: ${data.overall.easy}</span>
+                                <span class="badge bg-warning-subtle text-warning-emphasis border">TB: ${data.overall.medium}</span>
+                                <span class="badge bg-danger-subtle text-danger border">Khó: ${data.overall.hard}</span>
+                                <span class="badge bg-primary text-white">Tổng: ${data.overall.total}</span>
+                            </div>
+                        </div>
+                        <div class="fw-semibold mb-2 small text-muted">Chi tiết theo từng chương</div>
+                    `;
+
+                    (data.chapters || []).forEach(ch => {
+                        html += `
+                            <div class="mb-2 p-2 bg-white rounded border">
+                                <div class="fw-medium text-truncate">Chương ${ch.chapterNumber}: ${escapeHtml(ch.chapterTitle)}</div>
+                                <div class="d-flex gap-1 mt-1 small">
+                                    <span class="badge bg-light text-success border">Dễ: ${ch.easy}</span>
+                                    <span class="badge bg-light text-warning-emphasis border">TB: ${ch.medium}</span>
+                                    <span class="badge bg-light text-danger border">Khó: ${ch.hard}</span>
+                                    <span class="badge bg-light text-dark border">Tổng: ${ch.total}</span>
+                                </div>
+                            </div>
+                        `;
+                    });
+
+                    container.innerHTML = html;
+                }
+            } catch (err) {
+                console.error(err);
+                container.innerHTML = '<div class="text-muted small">Không thể tải thống kê kho.</div>';
+            }
+        }
+
+        function showJsAlert(msg) {
+            const box = document.getElementById('jsAlertBox');
+            document.getElementById('jsAlertMsg').innerText = msg;
+            box.classList.remove('d-none');
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+
+        function escapeHtml(text) {
+            if (!text) return '';
+            return text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+        }
+    </script>
+</th:block>
+</body>
+</html>

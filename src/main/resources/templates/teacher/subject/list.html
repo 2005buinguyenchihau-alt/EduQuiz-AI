@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{fragments/layout :: shell('Quản lý Môn học', 'teacher-subjects', 'Quản lý Môn học', ~{::#pageContent}, null, null)}">
+<body>
+<div id="pageContent">
+    <!-- Breadcrumb & Header -->
+    <nav aria-label="breadcrumb" class="mb-2">
+        <ol class="breadcrumb small mb-0">
+            <li class="breadcrumb-item"><a th:href="@{/teacher/dashboard}">Tổng quan</a></li>
+            <li class="breadcrumb-item active" aria-current="page">Quản lý Môn học</li>
+        </ol>
+    </nav>
+
+    <div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-3">
+        <div>
+            <h1 class="page-header-title">Danh sách Môn học phụ trách</h1>
+            <p class="page-header-subtitle">Quản lý các môn học giảng dạy và cấu trúc chương mục đề cương</p>
+        </div>
+        <a th:href="@{/teacher/subjects/create}" class="btn btn-primary btn-sm">
+            <i class="bi bi-plus-circle me-1"></i> Thêm môn học mới
+        </a>
+    </div>
+
+    <!-- Alert Messages -->
+    <div th:if="${successMessage}" class="alert alert-success alert-dismissible fade show mb-4" role="alert">
+        <i class="bi bi-check-circle-fill me-2"></i>
+        <span th:text="${successMessage}"></span>
+        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+    </div>
+
+    <div th:if="${errorMessage}" class="alert alert-danger alert-dismissible fade show mb-4" role="alert">
+        <i class="bi bi-exclamation-triangle-fill me-2"></i>
+        <span th:text="${errorMessage}"></span>
+        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+    </div>
+
+    <!-- Subjects Table Card -->
+    <div class="card overflow-hidden">
+        <div class="card-header card-header-oep d-flex justify-content-between align-items-center">
+            <h6 class="fw-bold mb-0"><i class="bi bi-book me-2"></i>Danh sách Môn học</h6>
+            <small th:text="${'Tổng: ' + #lists.size(subjects) + ' môn học'}">0 môn học</small>
+        </div>
+        <div class="card-body p-0">
+            <div class="table-responsive" th:if="${not #lists.isEmpty(subjects)}">
+                <table class="table table-hover align-middle mb-0">
+                    <thead>
+                    <tr>
+                        <th class="text-center" style="width: 60px;">STT</th>
+                        <th style="width: 140px;">Mã Môn</th>
+                        <th>Tên Môn Học</th>
+                        <th class="text-center" style="width: 110px;">Số Tín Chỉ</th>
+                        <th>Mô Tả</th>
+                        <th class="text-end pe-4" style="width: 220px;">Thao tác</th>
+                    </tr>
+                    </thead>
+                    <tbody>
+                    <tr th:each="s, stat : ${subjects}">
+                        <td class="text-center text-muted small fw-semibold" th:text="${stat.count}">1</td>
+                        <td>
+                            <span class="badge bg-primary-subtle text-primary border border-primary-subtle font-monospace px-2 py-1" th:text="${s.subjectCode}">CS101</span>
+                        </td>
+                        <td>
+                            <a th:href="@{/teacher/chapters(subjectId=${s.id})}" class="fw-semibold text-dark text-decoration-none" th:text="${s.subjectName}">Lập trình Java</a>
+                        </td>
+                        <td class="text-center">
+                            <span class="badge bg-light text-secondary border" th:text="${s.creditHours + ' TC'}">3 TC</span>
+                        </td>
+                        <td class="text-muted small">
+                            <span th:text="${#strings.abbreviate(s.description, 60)} ?: 'Chưa có mô tả'"></span>
+                        </td>
+                        <td class="text-end pe-4">
+                            <div class="d-inline-flex gap-1 align-items-center">
+                                <a th:href="@{/teacher/chapters(subjectId=${s.id})}"
+                                   class="btn btn-outline-primary btn-sm"
+                                   data-bs-toggle="tooltip"
+                                   title="Quản lý danh sách chương học">
+                                    <i class="bi bi-diagram-3 me-1"></i> Chương
+                                </a>
+                                <a th:href="@{/teacher/subjects/{id}/edit(id=${s.id})}"
+                                   class="btn btn-outline-secondary btn-icon"
+                                   data-bs-toggle="tooltip"
+                                   title="Chỉnh sửa thông tin môn học">
+                                    <i class="bi bi-pencil"></i>
+                                </a>
+                                <form th:action="@{/teacher/subjects/{id}/delete(id=${s.id})}" method="post" class="d-inline m-0"
+                                      onsubmit="return confirm('Bạn có chắc chắn muốn xóa môn học này không? Lưu ý: Môn học phải chưa có chương học nào liên kết.');">
+                                    <button type="submit"
+                                            class="btn btn-outline-danger btn-icon"
+                                            data-bs-toggle="tooltip"
+                                            title="Xóa môn học">
+                                        <i class="bi bi-trash"></i>
+                                    </button>
+                                </form>
+                            </div>
+                        </td>
+                    </tr>
+                    </tbody>
+                </table>
+            </div>
+
+            <!-- Empty State -->
+            <div th:if="${#lists.isEmpty(subjects)}" class="text-center py-5">
+                <div class="mb-2 text-muted">
+                    <i class="bi bi-journal-x fs-1"></i>
+                </div>
+                <h6 class="fw-bold text-dark">Chưa có môn học nào</h6>
+                <p class="text-muted small mb-3">Bạn chưa phụ trách hoặc tạo môn học nào trong hệ thống.</p>
+                <a th:href="@{/teacher/subjects/create}" class="btn btn-primary btn-sm">
+                    <i class="bi bi-plus-circle me-1"></i> Tạo môn học đầu tiên
+                </a>
+            </div>
+        </div>
+    </div>
+</div>
+</body>
+</html>

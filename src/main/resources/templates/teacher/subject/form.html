@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{fragments/layout :: shell(${isEdit ? 'Chỉnh sửa môn học' : 'Thêm môn học mới'}, 'teacher-subjects', ${isEdit ? 'Chỉnh sửa môn học' : 'Thêm môn học mới'}, ~{::#pageContent}, null, null)}">
+<body>
+<div id="pageContent">
+    <div class="row justify-content-center">
+        <div class="col-lg-8">
+            <nav aria-label="breadcrumb" class="mb-3">
+                <ol class="breadcrumb small">
+                    <li class="breadcrumb-item"><a th:href="@{/teacher/dashboard}">Tổng quan</a></li>
+                    <li class="breadcrumb-item"><a th:href="@{/teacher/subjects}">Môn học</a></li>
+                    <li class="breadcrumb-item active" aria-current="page" th:text="${isEdit ? 'Chỉnh sửa' : 'Thêm mới'}">Thao tác</li>
+                </ol>
+            </nav>
+
+            <div th:if="${errorMessage}" class="alert alert-danger alert-dismissible fade show mb-4" role="alert">
+                <i class="bi bi-exclamation-triangle-fill me-2"></i>
+                <span th:text="${errorMessage}"></span>
+                <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+            </div>
+
+            <div class="card">
+                <div class="card-header py-3 px-4">
+                    <h5 class="fw-bold mb-0">
+                        <i th:class="${isEdit ? 'bi bi-pencil-square text-primary me-2' : 'bi bi-plus-circle text-primary me-2'}"></i>
+                        <span th:text="${isEdit ? 'Chỉnh sửa thông tin môn học' : 'Thêm mới môn học giảng dạy'}"></span>
+                    </h5>
+                </div>
+                <div class="card-body p-4">
+                    <form th:action="${isEdit ? '/teacher/subjects/' + subjectForm.id + '/edit' : '/teacher/subjects/create'}"
+                          th:object="${subjectForm}" method="post" novalidate>
+
+                        <div class="mb-3">
+                            <label for="subjectCode" class="form-label small fw-semibold">
+                                Mã môn học <span class="text-danger">*</span>
+                            </label>
+                            <input type="text" class="form-control" id="subjectCode" th:field="*{subjectCode}"
+                                   th:classappend="${#fields.hasErrors('subjectCode')} ? 'is-invalid' : ''"
+                                   placeholder="Ví dụ: IT_JAVA, CS101, WEB_DEV" style="text-transform: uppercase;">
+                            <div class="invalid-feedback" th:if="${#fields.hasErrors('subjectCode')}" th:errors="*{subjectCode}"></div>
+                            <div class="form-text small text-muted">Mã định danh duy nhất (chỉ gồm chữ cái, số, gạch dưới hoặc gạch ngang).</div>
+                        </div>
+
+                        <div class="mb-3">
+                            <label for="subjectName" class="form-label small fw-semibold">
+                                Tên môn học <span class="text-danger">*</span>
+                            </label>
+                            <input type="text" class="form-control" id="subjectName" th:field="*{subjectName}"
+                                   th:classappend="${#fields.hasErrors('subjectName')} ? 'is-invalid' : ''"
+                                   placeholder="Ví dụ: Lập trình Java Nâng Cao">
+                            <div class="invalid-feedback" th:if="${#fields.hasErrors('subjectName')}" th:errors="*{subjectName}"></div>
+                        </div>
+
+                        <div class="mb-3">
+                            <label for="creditHours" class="form-label small fw-semibold">
+                                Số tín chỉ <span class="text-danger">*</span>
+                            </label>
+                            <input type="number" class="form-control" id="creditHours" th:field="*{creditHours}"
+                                   th:classappend="${#fields.hasErrors('creditHours')} ? 'is-invalid' : ''"
+                                   min="1" max="10" style="max-width: 150px;">
+                            <div class="invalid-feedback" th:if="${#fields.hasErrors('creditHours')}" th:errors="*{creditHours}"></div>
+                        </div>
+
+                        <div class="mb-4">
+                            <label for="description" class="form-label small fw-semibold">Mô tả tóm tắt môn học</label>
+                            <textarea class="form-control" id="description" th:field="*{description}"
+                                      th:classappend="${#fields.hasErrors('description')} ? 'is-invalid' : ''"
+                                      rows="4" placeholder="Nhập mục tiêu môn học, đề cương tóm tắt..."></textarea>
+                            <div class="invalid-feedback" th:if="${#fields.hasErrors('description')}" th:errors="*{description}"></div>
+                        </div>
+
+                        <div class="d-flex justify-content-end gap-2 pt-3 border-top">
+                            <a th:href="@{/teacher/subjects}" class="btn btn-outline-secondary btn-sm px-3">
+                                Hủy bỏ
+                            </a>
+                            <button type="submit" class="btn btn-primary btn-sm px-4 fw-medium">
+                                <i class="bi bi-check2 me-1"></i>
+                                <span th:text="${isEdit ? 'Lưu thay đổi' : 'Tạo môn học'}">Lưu</span>
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+</body>
+</html>

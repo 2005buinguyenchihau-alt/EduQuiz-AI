@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{fragments/layout :: shell('Chi tiết câu hỏi #' + ${question.id}, 'teacher-questions', 'Chi tiết câu hỏi', ~{::#pageContent}, ~{::#pageHead}, null)}">
+<head>
+    <th:block id="pageHead">
+        <style>
+            .option-pill {
+                width: 34px; height: 34px;
+                display: flex; align-items: center; justify-content: center;
+                font-weight: 600; border-radius: 50%;
+                flex-shrink: 0;
+            }
+        </style>
+    </th:block>
+</head>
+<body>
+<div id="pageContent">
+    <nav aria-label="breadcrumb" class="mb-3">
+        <ol class="breadcrumb small">
+            <li class="breadcrumb-item"><a th:href="@{/teacher/dashboard}">Tổng quan</a></li>
+            <li class="breadcrumb-item"><a th:href="@{/teacher/questions}">Ngân hàng câu hỏi</a></li>
+            <li class="breadcrumb-item active" aria-current="page" th:text="${'Câu hỏi #' + question.id}">Chi tiết</li>
+        </ol>
+    </nav>
+
+    <div th:if="${successMessage}" class="alert alert-success alert-dismissible fade show mb-3" role="alert">
+        <i class="bi bi-check-circle-fill me-2"></i>
+        <span th:text="${successMessage}"></span>
+        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+    </div>
+    <div th:if="${errorMessage}" class="alert alert-danger alert-dismissible fade show mb-3" role="alert">
+        <i class="bi bi-exclamation-triangle-fill me-2"></i>
+        <span th:text="${errorMessage}"></span>
+        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+    </div>
+
+    <div class="row justify-content-center">
+        <div class="col-lg-10">
+            <div class="card mb-4">
+                <div class="card-header py-3 px-4 d-flex flex-wrap justify-content-between align-items-center gap-2">
+                    <div class="d-flex flex-wrap align-items-center gap-2">
+                        <h5 class="fw-bold mb-0" th:text="${'Câu hỏi #' + question.id}">Câu hỏi #1</h5>
+
+                        <span th:if="${question.questionType.name() == 'SINGLE_CHOICE'}" class="badge bg-light text-primary border">1 đáp án</span>
+                        <span th:if="${question.questionType.name() == 'MULTIPLE_CHOICE'}" class="badge bg-light text-dark border">Nhiều đáp án</span>
+                        <span th:if="${question.questionType.name() == 'TRUE_FALSE'}" class="badge bg-light text-info border">Đúng / Sai</span>
+
+                        <span th:if="${question.difficultyLevel.name() == 'EASY'}" class="badge bg-success-subtle text-success border border-success-subtle">Dễ</span>
+                        <span th:if="${question.difficultyLevel.name() == 'MEDIUM'}" class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle">Trung bình</span>
+                        <span th:if="${question.difficultyLevel.name() == 'HARD'}" class="badge bg-danger-subtle text-danger border border-danger-subtle">Khó</span>
+
+                        <span th:if="${question.aiGenerated}" class="badge bg-info-subtle text-info border border-info-subtle">AI</span>
+
+                        <span th:if="${question.active}" class="badge bg-success-subtle text-success border border-success-subtle">Hoạt động</span>
+                        <span th:if="${!question.active}" class="badge bg-secondary-subtle text-secondary border">Ngừng hoạt động</span>
+                    </div>
+
+                    <div class="d-flex gap-2">
+                        <a th:href="@{/teacher/questions}" class="btn btn-outline-secondary btn-sm">
+                            <i class="bi bi-arrow-left me-1"></i> Danh sách
+                        </a>
+
+                        <form th:action="@{/teacher/questions/{id}/clone(id=${question.id})}" method="post" class="d-inline m-0">
+                            <button type="submit" class="btn btn-outline-secondary btn-sm"
+                                    data-bs-toggle="tooltip" title="Tạo bản sao để chỉnh sửa độc lập">
+                                <i class="bi bi-copy me-1"></i> Nhân bản
+                            </button>
+                        </form>
+
+                        <a th:if="${question.canEdit}"
+                           th:href="@{/teacher/questions/{id}/edit(id=${question.id})}"
+                           class="btn btn-primary btn-sm">
+                            <i class="bi bi-pencil me-1"></i> Chỉnh sửa
+                        </a>
+                        <button th:if="${!question.canEdit}"
+                                type="button" class="btn btn-outline-secondary btn-sm" disabled
+                                data-bs-toggle="tooltip"
+                                title="Không thể sửa vì đang nằm trong đề thi đã công bố hoặc đã có sinh viên làm bài">
+                            <i class="bi bi-lock me-1"></i> Đã khóa
+                        </button>
+
+                        <button th:if="${question.canDelete}"
+                                type="button" class="btn btn-outline-danger btn-sm"
+                                data-bs-toggle="modal" data-bs-target="#deleteDetailModal">
+                            <i class="bi bi-trash me-1"></i> Xóa
+                        </button>
+                    </div>
+                </div>
+
+                <div class="card-body p-4">
+                    <div th:if="${!question.canEdit}" class="alert alert-warning d-flex align-items-center mb-4" role="alert">
+                        <i class="bi bi-shield-lock fs-4 me-3"></i>
+                        <div class="small">
+                            <strong class="d-block text-dark">Câu hỏi này đang được bảo vệ tính toàn vẹn học thuật</strong>
+                            Câu hỏi đang được sử dụng trong <strong th:text="${question.examUsageCount}">0</strong> đề thi
+                            và đã có <strong th:text="${question.studentAttemptCount}">0</strong> lượt trả lời.
+                            Hãy dùng nút <strong>"Nhân bản"</strong> để tạo phiên bản mới nếu cần điều chỉnh.
+                        </div>
+                    </div>
+
+                    <div class="p-3 rounded-3 bg-light border mb-4">
+                        <div class="row g-3 small">
+                            <div class="col-md-3">
+                                <div class="text-muted text-uppercase fw-semibold mb-1" style="font-size: 0.7rem;">Môn học</div>
+                                <strong class="text-primary" th:text="${question.subjectCode + ' - ' + question.subjectName}">Môn học</strong>
+                            </div>
+                            <div class="col-md-3">
+                                <div class="text-muted text-uppercase fw-semibold mb-1" style="font-size: 0.7rem;">Chương mục</div>
+                                <strong th:text="${'Chương ' + question.chapterNumber + ': ' + question.chapterTitle}">Chương 1</strong>
+                            </div>
+                            <div class="col-md-3">
+                                <div class="text-muted text-uppercase fw-semibold mb-1" style="font-size: 0.7rem;">Người biên soạn</div>
+                                <span th:text="${question.creatorName}">Giảng viên</span>
+                            </div>
+                            <div class="col-md-3">
+                                <div class="text-muted text-uppercase fw-semibold mb-1" style="font-size: 0.7rem;">Ngày tạo</div>
+                                <span th:text="${#temporals.format(question.createdAt, 'dd/MM/yyyy HH:mm')}">01/01/2026</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="text-muted text-uppercase fw-semibold small mb-2">Nội dung câu hỏi</div>
+                    <div class="p-3 bg-white rounded-3 border mb-4">
+                        <p class="fw-medium mb-0" style="white-space: pre-line; font-size: 1rem;" th:text="${question.content}"></p>
+                    </div>
+
+                    <div class="d-flex justify-content-between align-items-center mb-2">
+                        <span class="text-muted text-uppercase fw-semibold small">Các phương án trả lời</span>
+                        <span class="badge bg-light text-muted border fw-normal"
+                              th:text="${#lists.size(question.options) + ' phương án'}">4 phương án</span>
+                    </div>
+
+                    <div class="d-flex flex-column gap-2 mb-4">
+                        <div th:each="opt : ${question.options}"
+                             class="p-3 rounded-3 border d-flex align-items-center gap-3"
+                             th:classappend="${opt.correct} ? 'bg-success-subtle border-success' : 'bg-white'">
+                            <span class="option-pill"
+                                  th:classappend="${opt.correct} ? 'bg-success text-white' : 'bg-light text-secondary border'"
+                                  th:text="${opt.optionLabel}">A</span>
+                            <div class="flex-grow-1">
+                                <span th:classappend="${opt.correct} ? 'fw-semibold text-success-emphasis' : 'text-dark'"
+                                      th:text="${opt.content}">Nội dung đáp án</span>
+                            </div>
+                            <span th:if="${opt.correct}" class="badge bg-success ms-auto">
+                                <i class="bi bi-check-lg me-1"></i>Đáp án đúng
+                            </span>
+                        </div>
+                    </div>
+
+                    <div th:if="${question.explanation != null && !#strings.isEmpty(question.explanation)}"
+                         class="p-3 rounded-3 bg-light border">
+                        <div class="fw-semibold small text-dark mb-1">
+                            <i class="bi bi-lightbulb text-warning me-1"></i> Lời giải &amp; Giải thích
+                        </div>
+                        <p class="text-muted small mb-0" style="white-space: pre-line;" th:text="${question.explanation}"></p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Delete Detail Modal -->
+    <div class="modal fade" id="deleteDetailModal" tabindex="-1" aria-hidden="true" th:if="${question.canDelete}">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content border-0 shadow">
+                <div class="modal-header border-bottom">
+                    <h6 class="modal-title fw-bold text-danger">
+                        <i class="bi bi-exclamation-triangle-fill me-2"></i>Xác nhận xóa câu hỏi
+                    </h6>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body py-3">
+                    <p class="small mb-2">Bạn có chắc chắn muốn xóa vĩnh viễn câu hỏi này khỏi ngân hàng câu hỏi?</p>
+                    <div class="alert alert-warning py-2 px-3 small mb-0">
+                        <i class="bi bi-info-circle me-1"></i>Thao tác này sẽ xóa vĩnh viễn câu hỏi và toàn bộ các phương án trả lời.
+                    </div>
+                </div>
+                <div class="modal-footer border-top bg-light">
+                    <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Hủy bỏ</button>
+                    <form th:action="@{/teacher/questions/{id}/delete(id=${question.id})}" method="post" class="m-0">
+                        <button type="submit" class="btn btn-danger btn-sm">
+                            <i class="bi bi-trash me-1"></i> Xác nhận xóa
+                        </button>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+</body>
+</html>
