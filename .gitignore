@@ -49,8 +49,17 @@ Thumbs.db
 [Dd]esktop.ini
 .DS_Store
 
+# Local H2 Database Files
+data/
+*.mv.db
+*.trace.db
+*.lock.db
+
 # Environment / Secrets / Local configs
 .env
 application-local.properties
 application-secret.properties
 *.key
+
+# Draft & archived personal documents
+docs/archive/
