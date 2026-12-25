@@ -31,13 +31,23 @@ class AiQuizApplicationTests {
         assertThat(dataSource).isNotNull();
     }
 
+    @Autowired
+    private org.springframework.core.env.Environment environment;
+
     @Test
-    @DisplayName("Kiểm tra kết nối thực tế tới MySQL Database")
+    @DisplayName("Kiểm tra kết nối DataSource theo profile đang kích hoạt (H2 hoặc MySQL)")
     void testDatabaseConnection() throws Exception {
         try (Connection connection = dataSource.getConnection()) {
             assertThat(connection).isNotNull();
             assertThat(connection.isValid(2)).isTrue();
-            assertThat(connection.getCatalog()).isEqualTo("aiquiz_db");
+            String productName = connection.getMetaData().getDatabaseProductName();
+            boolean isMysqlProfile = java.util.Arrays.asList(environment.getActiveProfiles()).contains("mysql");
+            if (isMysqlProfile) {
+                assertThat(productName).containsIgnoringCase("MySQL");
+                assertThat(connection.getCatalog()).isEqualTo("aiquiz_db");
+            } else {
+                assertThat(productName).containsIgnoringCase("H2");
+            }
         }
     }
 
