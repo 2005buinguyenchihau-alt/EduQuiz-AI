@@ -468,18 +468,12 @@ class StudentExamServiceUnitTests {
         when(examQuestionRepository.findByExam_IdOrderByQuestionOrderAsc(10L))
                 .thenReturn(List.of(eq1, eq2, eq3));
 
-        // Question 1: Sinh viên chọn đúng optA1 (11L) -> +3.0
+        // Batch answers for attempt 501L (eliminates N+1 query)
         AttemptAnswer ans1 = AttemptAnswer.builder().question(singleChoiceQ).selectedOption(optA1).build();
-        when(attemptAnswerRepository.findByAttempt_IdAndQuestion_Id(501L, 101L)).thenReturn(List.of(ans1));
-
-        // Question 2: Sinh viên chọn sai optC2 (32L) -> 0.0
         AttemptAnswer ans2 = AttemptAnswer.builder().question(trueFalseQ).selectedOption(optC2).build();
-        when(attemptAnswerRepository.findByAttempt_IdAndQuestion_Id(501L, 103L)).thenReturn(List.of(ans2));
-
-        // Question 3: Sinh viên chọn đúng cả 2 optB1 (21L) & optB2 (22L) -> +4.0
         AttemptAnswer ans3_1 = AttemptAnswer.builder().question(multiChoiceQ).selectedOption(optB1).build();
         AttemptAnswer ans3_2 = AttemptAnswer.builder().question(multiChoiceQ).selectedOption(optB2).build();
-        when(attemptAnswerRepository.findByAttempt_IdAndQuestion_Id(501L, 102L)).thenReturn(List.of(ans3_1, ans3_2));
+        when(attemptAnswerRepository.findByAttempt_Id(501L)).thenReturn(List.of(ans1, ans2, ans3_1, ans3_2));
 
         SubmitExamResponseDTO result = studentExamService.submitExam(501L, 201L);
 
@@ -516,7 +510,7 @@ class StudentExamServiceUnitTests {
         when(examQuestionRepository.findByExam_IdOrderByQuestionOrderAsc(10L)).thenReturn(List.of(eq1));
 
         AttemptAnswer ans1 = AttemptAnswer.builder().question(singleChoiceQ).selectedOption(optA1).build();
-        when(attemptAnswerRepository.findByAttempt_IdAndQuestion_Id(501L, 101L)).thenReturn(List.of(ans1));
+        when(attemptAnswerRepository.findByAttempt_Id(501L)).thenReturn(List.of(ans1));
 
         ExamResultResponseDTO result = studentExamService.getExamResult(501L, 201L);
 
@@ -669,5 +663,53 @@ class StudentExamServiceUnitTests {
         when(examAttemptRepository.findByStudent_IdAndStatus(201L, AttemptStatus.IN_PROGRESS))
                 .thenReturn(List.of(expiredAttempt));
         assertFalse(studentExamService.hasActiveInProgressAttempt(201L));
+    }
+
+    @Test
+    @DisplayName("startOrResumeExam giữ nguyên violationCount sau F5 và buildExamResultResponseDTO trả đủ nhật ký vi phạm")
+    void resumePreservesViolationCount_AndResultIncludesViolationLogs() {
+        when(examRepository.findById(10L)).thenReturn(Optional.of(publishedExam));
+        when(userRepository.findByIdForUpdate(201L)).thenReturn(Optional.of(studentA));
+
+        ExamAttempt resumedAttempt = ExamAttempt.builder()
+                .id(555L)
+                .exam(publishedExam)
+                .student(studentA)
+                .status(AttemptStatus.IN_PROGRESS)
+                .startedAt(LocalDateTime.now().minusMinutes(2))
+                .violationCount(4)
+                .build();
+        ExamQuestion eq1 = ExamQuestion.builder().exam(publishedExam).question(singleChoiceQ).questionOrder(1).points(3.0).build();
+        when(examAttemptRepository.findFirstByExam_IdAndStudent_IdOrderByStartedAtDesc(10L, 201L))
+                .thenReturn(Optional.of(resumedAttempt));
+        when(examQuestionRepository.findByExam_IdOrderByQuestionOrderAsc(10L)).thenReturn(List.of(eq1));
+        when(attemptAnswerRepository.findByAttempt_Id(555L)).thenReturn(List.of());
+
+        ExamTakeResponseDTO takeDto = studentExamService.startOrResumeExam(10L, 201L);
+        assertEquals(4, takeDto.getViolationCount());
+
+        ExamAttempt submittedAttempt = ExamAttempt.builder()
+                .id(555L)
+                .exam(publishedExam)
+                .student(studentA)
+                .status(AttemptStatus.SUBMITTED)
+                .startedAt(LocalDateTime.now().minusMinutes(5))
+                .submittedAt(LocalDateTime.now())
+                .totalScore(10.0)
+                .correctCount(1)
+                .violationCount(2)
+                .build();
+        ExamViolationLog v1 = ExamViolationLog.builder()
+                .attempt(submittedAttempt)
+                .violationType("TAB_HIDDEN")
+                .details("Chuyển tab lần 1")
+                .occurredAt(LocalDateTime.now().minusMinutes(1))
+                .build();
+        when(examViolationLogRepository.findByAttempt_IdOrderByOccurredAtDesc(555L)).thenReturn(List.of(v1));
+
+        ExamResultResponseDTO resultDto = studentExamService.buildExamResultResponseDTO(submittedAttempt);
+        assertEquals(2, resultDto.getViolationCount());
+        assertEquals(1, resultDto.getViolations().size());
+        assertEquals("TAB_HIDDEN", resultDto.getViolations().get(0).getViolationType());
     }
 }

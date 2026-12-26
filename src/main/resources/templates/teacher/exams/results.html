@@ -24,85 +24,52 @@
         </ol>
     </nav>
 
-    <!-- Header -->
-    <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+    <!-- Swiss Editorial Masthead -->
+    <div class="editorial-page-head">
         <div>
-            <span class="badge bg-primary-subtle text-primary border border-primary-subtle fw-medium mb-1">
-                <span th:text="${stats.subjectCode + ' - ' + stats.subjectName}">Môn học</span>
-            </span>
-            <h1 class="page-header-title" th:text="${stats.examTitle}">Kiểm tra Giữa kỳ</h1>
-            <p class="page-header-subtitle">
-                Thời lượng: <strong th:text="${stats.durationMinutes + ' phút'}">45 phút</strong> &bull;
-                Tổng số câu: <strong th:text="${stats.totalQuestions + ' câu'}">20 câu</strong> &bull;
-                Điểm chuẩn: <strong th:text="${stats.passScore + '/10 đ'}">5.0/10 đ</strong>
+            <span class="editorial-kicker" th:text="${stats.subjectCode + ' · ' + stats.subjectName}">Môn học</span>
+            <h1 class="editorial-page-title" th:text="${stats.examTitle}">Kiểm tra Giữa kỳ</h1>
+            <p class="editorial-page-subtitle">
+                Thời lượng: <strong class="font-mono-num" th:text="${stats.durationMinutes + ' phút'}">45 phút</strong> &bull;
+                Tổng số câu: <strong class="font-mono-num" th:text="${stats.totalQuestions + ' câu'}">20 câu</strong> &bull;
+                Điểm chuẩn: <strong class="font-mono-num" th:text="${stats.passScore + '/10 đ'}">5.0/10 đ</strong>
             </p>
         </div>
         <div class="d-flex gap-2">
-            <a th:href="@{'/teacher/exams/' + ${stats.examId} + '/results/export'}" class="btn btn-success btn-sm fw-medium">
-                <i class="bi bi-file-earmark-excel me-1"></i> Xuất báo cáo CSV
+            <a th:href="@{'/teacher/exams/' + ${stats.examId} + '/results/export'}" class="btn btn-vermilion btn-sm fw-medium">
+                <i class="bi bi-file-earmark-spreadsheet me-1"></i> Xuất báo cáo CSV
             </a>
-            <a th:href="@{'/teacher/exams/' + ${stats.examId}}" class="btn btn-outline-secondary btn-sm">
+            <a th:href="@{'/teacher/exams/' + ${stats.examId}}" class="btn btn-outline-ink btn-sm">
                 <i class="bi bi-arrow-left me-1"></i> Chi tiết đề thi
             </a>
         </div>
     </div>
 
-    <!-- 4 Solid Colorful KPI Blocks -->
-    <div class="row g-3 mb-4">
-        <div class="col-sm-6 col-lg-3">
-            <div class="stat-block stat-block-blue d-flex justify-content-between align-items-center">
-                <div>
-                    <div class="stat-label mb-1">Tổng lượt thi</div>
-                    <div class="stat-number" th:text="${stats.totalAttempts}">0</div>
-                    <div class="stat-sub">lượt đã nộp bài</div>
-                </div>
-                <div class="stat-icon-circle">
-                    <i class="bi bi-people-fill"></i>
-                </div>
+    <!-- Swiss Editorial Ledger Strip -->
+    <div class="ledger-strip mb-4">
+        <div class="ledger-cell">
+            <div class="ledger-cell-label">Tổng lượt thi</div>
+            <div class="ledger-cell-value font-mono-num" th:text="${stats.totalAttempts}">0</div>
+            <div class="ledger-cell-note">lượt đã nộp bài</div>
+        </div>
+        <div class="ledger-cell">
+            <div class="ledger-cell-label">Tỷ lệ đạt</div>
+            <div class="ledger-cell-value font-mono-num" style="color: #166534;" th:text="${stats.passRate + '%'}">0%</div>
+            <div class="ledger-cell-note">
+                <span th:text="${stats.passedCount}">0</span> / <span th:text="${stats.totalAttempts}">0</span> sinh viên đạt
             </div>
         </div>
-
-        <div class="col-sm-6 col-lg-3">
-            <div class="stat-block stat-block-green d-flex justify-content-between align-items-center">
-                <div>
-                    <div class="stat-label mb-1">Tỷ lệ đạt</div>
-                    <div class="stat-number" th:text="${stats.passRate + '%'}">0%</div>
-                    <div class="stat-sub">
-                        <span th:text="${stats.passedCount}">0</span> / <span th:text="${stats.totalAttempts}">0</span> sinh viên
-                    </div>
-                </div>
-                <div class="stat-icon-circle">
-                    <i class="bi bi-check2-circle"></i>
-                </div>
-            </div>
+        <div class="ledger-cell">
+            <div class="ledger-cell-label">Điểm trung bình</div>
+            <div class="ledger-cell-value font-mono-num" th:text="${stats.averageScore}">0.0</div>
+            <div class="ledger-cell-note">thang điểm 10.00</div>
         </div>
-
-        <div class="col-sm-6 col-lg-3">
-            <div class="stat-block stat-block-orange d-flex justify-content-between align-items-center">
-                <div>
-                    <div class="stat-label mb-1">Điểm trung bình</div>
-                    <div class="stat-number" th:text="${stats.averageScore}">0.0</div>
-                    <div class="stat-sub">thang điểm 10.0</div>
-                </div>
-                <div class="stat-icon-circle">
-                    <i class="bi bi-calculator"></i>
-                </div>
+        <div class="ledger-cell">
+            <div class="ledger-cell-label">Cao nhất / Thấp nhất</div>
+            <div class="ledger-cell-value font-mono-num">
+                <span th:text="${stats.maxScore}">0.0</span> / <span th:text="${stats.minScore}">0.0</span>
             </div>
-        </div>
-
-        <div class="col-sm-6 col-lg-3">
-            <div class="stat-block stat-block-pink d-flex justify-content-between align-items-center">
-                <div>
-                    <div class="stat-label mb-1">Cao nhất / Thấp nhất</div>
-                    <div class="stat-number" style="font-size: 1.6rem;">
-                        <span th:text="${stats.maxScore}">0.0</span> / <span th:text="${stats.minScore}">0.0</span>
-                    </div>
-                    <div class="stat-sub">thang điểm 10.0</div>
-                </div>
-                <div class="stat-icon-circle">
-                    <i class="bi bi-trophy-fill"></i>
-                </div>
-            </div>
+            <div class="ledger-cell-note">thang điểm 10.00</div>
         </div>
     </div>
 
@@ -144,12 +111,12 @@
             <form th:action="@{'/teacher/exams/' + ${stats.examId} + '/results'}" method="get" class="d-flex gap-2">
                 <input type="text" name="searchStudent" class="form-control form-control-sm"
                        placeholder="Tìm tên, username, email..." th:value="${searchStudent}">
-                <button type="submit" class="btn btn-light text-primary btn-sm px-3 fw-semibold" data-bs-toggle="tooltip" title="Tìm kiếm sinh viên">
+                <button type="submit" class="btn btn-outline-ink btn-sm px-3 fw-semibold" data-bs-toggle="tooltip" title="Tìm kiếm sinh viên">
                     <i class="bi bi-search"></i>
                 </button>
                 <a th:if="${searchStudent != null && !#strings.isEmpty(searchStudent)}"
                    th:href="@{'/teacher/exams/' + ${stats.examId} + '/results'}"
-                   class="btn btn-outline-light btn-sm btn-icon"
+                   class="btn btn-outline-secondary btn-sm btn-icon"
                    data-bs-toggle="tooltip" title="Xóa tìm kiếm">
                     <i class="bi bi-x-lg"></i>
                 </a>
@@ -169,12 +136,13 @@
                     <th>Số câu đúng</th>
                     <th>Điểm</th>
                     <th>Kết quả</th>
+                    <th>Số lần rời màn hình</th>
                     <th class="text-end pe-3">Thao tác</th>
                 </tr>
                 </thead>
                 <tbody>
                 <tr th:if="${#lists.isEmpty(stats.attempts)}">
-                    <td colspan="10" class="text-center py-5 text-muted">
+                    <td colspan="11" class="text-center py-5 text-muted">
                         <i class="bi bi-inbox fs-1 d-block mb-2"></i>
                         <div class="fw-semibold text-dark">Chưa có lượt nộp bài nào</div>
                         <small>Chưa có sinh viên hoàn thành bài thi này hoặc không khớp từ khóa tìm kiếm.</small>
@@ -208,9 +176,17 @@
                         <span th:unless="${att.passed}" class="badge bg-danger-subtle text-danger border border-danger-subtle">Chưa đạt</span>
                         <span th:if="${att.status.name() == 'TIMEOUT'}" class="badge bg-warning-subtle text-warning-emphasis ms-1">Hết giờ</span>
                     </td>
+                    <td>
+                        <span th:if="${att.violationCount > 0}"
+                              class="badge font-mono-num"
+                              style="background: #FEF2F2; color: #991B1B; border: 1px solid #FECACA;"
+                              th:text="${att.violationCount + ' lần'}">1 lần</span>
+                        <span th:unless="${att.violationCount > 0}"
+                              class="text-muted small font-mono-num">0</span>
+                    </td>
                     <td class="text-end pe-3">
                         <a th:href="@{'/teacher/exams/' + ${stats.examId} + '/attempts/' + ${att.attemptId}}"
-                           class="btn btn-outline-primary btn-sm"
+                           class="btn btn-outline-ink btn-sm"
                            data-bs-toggle="tooltip"
                            title="Xem chi tiết bài làm của sinh viên">
                             <i class="bi bi-eye me-1"></i> Bài làm
@@ -292,15 +268,15 @@
                     label: 'Số lượng bài thi',
                     data: [range0To2, range2To4, range4To6, range6To8, range8To10],
                     backgroundColor: [
-                        'rgba(239, 68, 68, 0.85)',
-                        'rgba(249, 115, 22, 0.85)',
-                        'rgba(234, 179, 8, 0.85)',
-                        'rgba(29, 78, 216, 0.85)',
-                        'rgba(21, 128, 61, 0.85)'
+                        'rgba(153, 27, 27, 0.85)',
+                        'rgba(185, 56, 34, 0.85)',
+                        'rgba(146, 64, 14, 0.85)',
+                        'rgba(30, 58, 138, 0.85)',
+                        'rgba(22, 101, 52, 0.85)'
                     ],
-                    borderColor: ['#ef4444', '#f97316', '#eab308', '#1d4ed8', '#15803d'],
+                    borderColor: ['#991B1B', '#B93822', '#92400E', '#1E3A8A', '#166534'],
                     borderWidth: 1,
-                    borderRadius: 6
+                    borderRadius: 2
                 }]
             },
             options: {
@@ -332,8 +308,8 @@
                 labels: ['Đạt', 'Chưa đạt'],
                 datasets: [{
                     data: totalAttempts > 0 ? [passedCount, failedCount] : [0, 0],
-                    backgroundColor: ['rgba(16, 185, 129, 0.88)', 'rgba(236, 72, 153, 0.85)'],
-                    borderColor: ['#10b981', '#ec4899'],
+                    backgroundColor: ['rgba(22, 101, 52, 0.88)', 'rgba(185, 56, 34, 0.85)'],
+                    borderColor: ['#166534', '#B93822'],
                     borderWidth: 1
                 }]
             },

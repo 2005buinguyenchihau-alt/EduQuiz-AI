@@ -234,6 +234,7 @@ class ExamStatisticsServiceUnitTests {
                 .submittedAt(LocalDateTime.of(2026, 11, 23, 14, 35, 0))
                 .totalScore(8.5)
                 .correctCount(17)
+                .violationCount(3)
                 .build();
 
         when(examAttemptRepository.findByExam_IdOrderByStartedAtDesc(10L)).thenReturn(List.of(a1));
@@ -248,11 +249,12 @@ class ExamStatisticsServiceUnitTests {
         assertEquals((byte) 0xBF, csvBytes[2]);
 
         String csvContent = new String(csvBytes, 3, csvBytes.length - 3, StandardCharsets.UTF_8);
-        assertTrue(csvContent.contains("STT,Họ và tên,Tên đăng nhập,Email,Thời gian bắt đầu,Thời gian nộp bài,Trạng thái,Số câu đúng,Điểm số,Kết quả"));
+        assertTrue(csvContent.contains("STT,Họ và tên,Tên đăng nhập,Email,Thời gian bắt đầu,Thời gian nộp bài,Trạng thái,Số câu đúng,Điểm số,Kết quả,Số lần rời màn hình"));
         assertTrue(csvContent.contains("\"Nguyễn Văn An, Thạc Sĩ\"")); // có dấu phẩy nên phải được bọc nháy kép
         assertTrue(csvContent.contains("vanan"));
         assertTrue(csvContent.contains("8.5"));
         assertTrue(csvContent.contains("Đạt"));
+        assertTrue(csvContent.contains(",Đạt,3"));
     }
 
     @Test

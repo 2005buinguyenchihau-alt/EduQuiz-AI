@@ -215,8 +215,10 @@
                                 <span id="autoSaveIndicator" class="badge bg-success-subtle text-success border border-success-subtle small">
                                     <i class="bi bi-cloud-check me-1" aria-hidden="true"></i>Đã đồng bộ
                                 </span>
-                                <span id="proctorWarningBadge" class="badge bg-danger-subtle text-danger border border-danger-subtle small d-none">
-                                    <i class="bi bi-shield-exclamation me-1" aria-hidden="true"></i>Rời màn hình: <strong id="violationCountText">0</strong>
+                                <span id="proctorWarningBadge"
+                                      class="badge bg-danger-subtle text-danger border border-danger-subtle small"
+                                      th:classappend="${examTake.violationCount > 0} ? '' : 'd-none'">
+                                    <i class="bi bi-shield-exclamation me-1" aria-hidden="true"></i>Rời màn hình: <strong id="violationCountText" th:text="${examTake.violationCount}">0</strong>
                                 </span>
                             </div>
                         </div>
@@ -319,12 +321,13 @@
     <!-- Core Take Exam JavaScript Logic -->
     <script th:inline="javascript">
         const attemptId = /*[[${examTake.attemptId}]]*/ 0;
-        let remainingSeconds = /*[[${examTake.remainingSeconds}]]*/ 0;
+        let remainingSeconds = Math.max(0, /*[[${examTake.remainingSeconds}]]*/ 0);
         const totalQuestionsCount = /*[[${#lists.size(examTake.questions)}]]*/ 0;
         const csrfToken = document.querySelector('meta[name="_csrf"]')?.getAttribute('content');
         const csrfHeader = document.querySelector('meta[name="_csrf_header"]')?.getAttribute('content');
 
         let isSubmitting = false;
+        let hasTriggeredTimeout = false;
         let timerInterval = null;
 
         const flagStorageKey = 'eduquiz_flags_' + attemptId;
@@ -412,19 +415,55 @@
                 remainingSeconds--;
             }
 
+            if (timerInterval) {
+                clearInterval(timerInterval);
+                timerInterval = null;
+            }
             updateDisplay();
-            timerInterval = setInterval(updateDisplay, 1000);
+            if (remainingSeconds > 0) {
+                timerInterval = setInterval(updateDisplay, 1000);
+            }
         }
 
         function onTimeExpired() {
+            if (hasTriggeredTimeout) {
+                return;
+            }
+            hasTriggeredTimeout = true;
+            isSubmitting = true;
+            if (timerInterval) {
+                clearInterval(timerInterval);
+                timerInterval = null;
+            }
             document.querySelectorAll('.answer-input').forEach(input => input.disabled = true);
-            new bootstrap.Modal(document.getElementById('timeoutModal')).show();
+            const btnConfirm = document.getElementById('btnConfirmSubmit');
+            if (btnConfirm) btnConfirm.disabled = true;
+
+            const submitModalEl = document.getElementById('submitModal');
+            const submitModalInst = submitModalEl ? bootstrap.Modal.getInstance(submitModalEl) : null;
+            if (submitModalInst) {
+                submitModalInst.hide();
+            }
+
+            const timeoutModalEl = document.getElementById('timeoutModal');
+            if (timeoutModalEl) {
+                bootstrap.Modal.getOrCreateInstance(timeoutModalEl).show();
+            }
+            try { localStorage.removeItem(flagStorageKey); } catch (e) {}
+
             setTimeout(function() {
-                document.getElementById('autoTimeoutForm').submit();
-            }, 3000);
+                const form = document.getElementById('autoTimeoutForm');
+                if (form && form.dataset.submitted !== 'true') {
+                    form.dataset.submitted = 'true';
+                    form.submit();
+                }
+            }, 1800);
         }
 
         async function onAnswerChanged(questionId, questionOrder) {
+            if (isSubmitting || hasTriggeredTimeout) {
+                return;
+            }
             const indicator = document.getElementById('autoSaveIndicator');
             indicator.className = 'badge bg-warning-subtle text-warning-emphasis border border-warning-subtle small';
             indicator.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span> Đang lưu...';
@@ -501,9 +540,16 @@
         });
 
         document.querySelectorAll('form').forEach(form => {
-            form.addEventListener('submit', function() {
+            form.addEventListener('submit', function(e) {
+                if (form.dataset.submitted === 'true') {
+                    e.preventDefault();
+                    return;
+                }
+                form.dataset.submitted = 'true';
                 isSubmitting = true;
-                try { localStorage.removeItem(flagStorageKey); } catch (e) {}
+                const submitButtons = form.querySelectorAll('button[type="submit"]');
+                submitButtons.forEach(btn => btn.disabled = true);
+                try { localStorage.removeItem(flagStorageKey); } catch (err) {}
             });
         });
 

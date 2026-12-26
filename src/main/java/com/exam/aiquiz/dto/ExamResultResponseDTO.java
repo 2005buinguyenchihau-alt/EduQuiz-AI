@@ -27,6 +27,10 @@ public class ExamResultResponseDTO {
     private LocalDateTime submittedAt;
     private Long durationSpentSeconds;
     private AttemptStatus status;
+    private int violationCount;
+
+    @Builder.Default
+    private List<ExamViolationLogItemDTO> violations = new ArrayList<>();
 
     @Builder.Default
     private List<QuestionResultDetailDTO> questions = new ArrayList<>();

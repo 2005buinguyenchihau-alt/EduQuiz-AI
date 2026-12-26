@@ -5,20 +5,36 @@
     <th:block id="pageHead">
         <style>
             .option-box {
-                border: 1px solid var(--border-color);
-                border-radius: 8px;
+                border: 1px solid var(--border-hairline, #D6CFC2);
+                border-radius: 2px;
                 padding: 12px 16px;
                 margin-bottom: 8px;
+                background-color: #FFFFFF;
             }
-            .option-correct-chosen { background-color: #d1e7dd; border-color: #198754; color: #0f5132; }
-            .option-wrong-chosen { background-color: #f8d7da; border-color: #dc3545; color: #842029; }
-            .option-correct-unchosen { background-color: #f0fdf4; border-color: #22c55e; border-style: dashed; color: #15803d; }
-            .score-circle {
-                width: 100px; height: 100px;
-                border-radius: 50%;
+            .option-correct-chosen { background-color: #ECFDF5; border-color: #166534; color: #14532D; }
+            .option-wrong-chosen { background-color: #FEF2F2; border-color: #991B1B; color: #7F1D1D; }
+            .option-correct-unchosen { background-color: #F5F2EB; border-color: #166534; border-style: dashed; color: #166534; }
+            .score-ledger-box {
+                width: 112px; height: 112px;
+                border-radius: 2px;
                 display: flex; flex-direction: column;
                 align-items: center; justify-content: center;
                 margin: 0 auto;
+                border: 2px solid;
+            }
+            .score-ledger-pass { background-color: #ECFDF5; border-color: #166534; color: #166534; }
+            .score-ledger-fail { background-color: #FEF2F2; border-color: #991B1B; color: #991B1B; }
+            .meta-cell {
+                padding: 12px 14px;
+                background-color: var(--bg-paper, #F5F2EB);
+                border: 1px solid var(--border-hairline, #D6CFC2);
+                border-radius: 2px;
+            }
+            .ai-tutor-callout {
+                background-color: #FFFFFF;
+                border: 1px solid var(--border-hairline, #D6CFC2);
+                border-left: 3px solid var(--vermilion, #B93822);
+                border-radius: 2px;
             }
         </style>
     </th:block>
@@ -33,30 +49,28 @@
         </ol>
     </nav>
 
-    <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+    <div class="editorial-page-head">
         <div>
-            <h1 class="page-header-title">Báo cáo Điểm số &amp; Đánh giá</h1>
-            <p class="page-header-subtitle">Xem lại chi tiết các câu trả lời và lời giải thích cho từng câu hỏi</p>
+            <span class="editorial-kicker" th:text="${result.subjectCode + ' · ' + result.subjectName}">INT101</span>
+            <h1 class="editorial-page-title">Báo cáo Điểm số &amp; Đánh giá</h1>
+            <p class="editorial-page-subtitle">Xem lại chi tiết các câu trả lời và lời giải thích cho từng câu hỏi</p>
         </div>
-        <a th:href="@{/student/history}" class="btn btn-outline-secondary btn-sm">
+        <a th:href="@{/student/history}" class="btn btn-outline-ink btn-sm">
             <i class="bi bi-arrow-left me-1"></i> Quay lại Lịch sử
         </a>
     </div>
 
     <!-- Result Overview Card -->
     <div class="card mb-4 overflow-hidden">
-        <div class="card-header py-3 px-4 d-flex justify-content-between align-items-center">
+        <div class="card-header card-header-oep d-flex flex-wrap justify-content-between align-items-center gap-2">
             <div>
-                <span class="badge bg-primary-subtle text-primary border border-primary-subtle fw-medium mb-1">
-                    <span th:text="${result.subjectCode} + ' - ' + ${result.subjectName}">INT101</span>
-                </span>
                 <h5 class="fw-bold mb-0" th:text="${result.examTitle}">Tiêu đề đề thi</h5>
             </div>
             <div>
-                <span th:if="${result.status.name() == 'SUBMITTED'}" class="badge bg-success-subtle text-success border border-success-subtle px-3 py-2">
+                <span th:if="${result.status.name() == 'SUBMITTED'}" class="badge bg-success-subtle text-success border border-success-subtle px-2 py-1">
                     <i class="bi bi-check-circle me-1"></i>Đã hoàn thành
                 </span>
-                <span th:if="${result.status.name() == 'TIMEOUT'}" class="badge bg-danger-subtle text-danger border border-danger-subtle px-3 py-2">
+                <span th:if="${result.status.name() == 'TIMEOUT'}" class="badge bg-danger-subtle text-danger border border-danger-subtle px-2 py-1">
                     <i class="bi bi-stopwatch me-1"></i>Hết giờ (Timeout)
                 </span>
             </div>
@@ -65,48 +79,48 @@
         <div class="card-body p-4">
             <div class="row align-items-center g-4">
                 <div class="col-md-4 text-center border-end">
-                    <div class="score-circle mb-3"
-                         th:classappend="${result.passed} ? 'bg-success text-white' : 'bg-danger text-white'">
-                        <span class="fs-2 fw-bold lh-1" th:text="${result.totalScore}">8.5</span>
-                        <small class="opacity-75">/ 10</small>
+                    <div class="score-ledger-box mb-3"
+                         th:classappend="${result.passed} ? 'score-ledger-pass' : 'score-ledger-fail'">
+                        <span class="fs-2 fw-bold lh-1 font-mono-num" th:text="${result.totalScore}">8.5</span>
+                        <small class="font-mono-num mt-1 opacity-75">/ 10.0</small>
                     </div>
                     <div class="mb-2">
-                        <span th:if="${result.passed}" class="badge bg-success px-3 py-2 rounded-pill">KẾT QUẢ: ĐẠT</span>
-                        <span th:unless="${result.passed}" class="badge bg-danger px-3 py-2 rounded-pill">KẾT QUẢ: CHƯA ĐẠT</span>
+                        <span th:if="${result.passed}" class="badge px-3 py-1" style="background:#ECFDF5;color:#166534;border:1px solid #BBF7D0;">KẾT QUẢ: ĐẠT</span>
+                        <span th:unless="${result.passed}" class="badge px-3 py-1" style="background:#FEF2F2;color:#991B1B;border:1px solid #FECACA;">KẾT QUẢ: CHƯA ĐẠT</span>
                     </div>
-                    <p class="text-muted small mb-0">Điểm chuẩn qua môn: <strong th:text="${result.passScore}">5.0</strong> đ</p>
+                    <p class="text-muted small mb-0">Điểm chuẩn qua môn: <strong class="font-mono-num" th:text="${result.passScore}">5.0</strong> đ</p>
                 </div>
 
                 <div class="col-md-8">
                     <div class="row g-3">
                         <div class="col-sm-6">
-                            <div class="p-3 bg-light rounded-3 border">
+                            <div class="meta-cell">
                                 <div class="text-muted small mb-1">Số câu trả lời đúng</div>
-                                <h5 class="fw-bold mb-0">
-                                    <span class="text-success" th:text="${result.correctCount}">17</span> /
+                                <h5 class="fw-bold mb-0 font-mono-num">
+                                    <span style="color:#166534;" th:text="${result.correctCount}">17</span> /
                                     <span th:text="${result.totalQuestions}">20</span> câu
                                 </h5>
                             </div>
                         </div>
                         <div class="col-sm-6">
-                            <div class="p-3 bg-light rounded-3 border">
+                            <div class="meta-cell">
                                 <div class="text-muted small mb-1">Thời gian làm bài</div>
-                                <h5 class="fw-bold mb-0">
+                                <h5 class="fw-bold mb-0 font-mono-num">
                                     <span th:text="${result.durationSpentSeconds / 60}">35</span> phút
                                     <span th:text="${result.durationSpentSeconds % 60}">12</span> giây
                                 </h5>
                             </div>
                         </div>
                         <div class="col-sm-6">
-                            <div class="p-3 bg-light rounded-3 border">
+                            <div class="meta-cell">
                                 <div class="text-muted small mb-1">Bắt đầu thi</div>
-                                <span class="fw-medium small" th:text="${#temporals.format(result.startedAt, 'dd/MM/yyyy HH:mm:ss')}">23/11/2026</span>
+                                <span class="fw-medium small font-mono-num" th:text="${result.startedAt != null ? #temporals.format(result.startedAt, 'dd/MM/yyyy HH:mm:ss') : '—'}">23/11/2026</span>
                             </div>
                         </div>
                         <div class="col-sm-6">
-                            <div class="p-3 bg-light rounded-3 border">
+                            <div class="meta-cell">
                                 <div class="text-muted small mb-1">Thời gian nộp bài</div>
-                                <span class="fw-medium small" th:text="${#temporals.format(result.submittedAt, 'dd/MM/yyyy HH:mm:ss')}">23/11/2026</span>
+                                <span class="fw-medium small font-mono-num" th:text="${result.submittedAt != null ? #temporals.format(result.submittedAt, 'dd/MM/yyyy HH:mm:ss') : '—'}">23/11/2026</span>
                             </div>
                         </div>
                     </div>
@@ -118,24 +132,23 @@
     <!-- AI Weak-Spot Practice Callout -->
     <div th:if="${result.totalQuestions > 0}"
          th:with="wrongCount=${result.totalQuestions - result.correctCount}"
-         class="card mb-4 border-0 overflow-hidden"
-         style="background: #0F172A; color: #FFFFFF;">
+         class="card ai-tutor-callout mb-4 overflow-hidden">
         <div class="card-body p-4 d-flex flex-wrap justify-content-between align-items-center gap-3">
             <div class="d-flex align-items-start gap-3">
-                <div class="d-inline-flex align-items-center justify-content-center rounded-3 flex-shrink-0"
-                     style="width: 44px; height: 44px; background-color: rgba(249, 115, 22, 0.16); color: #F97316;">
-                    <i class="bi bi-stars fs-4"></i>
+                <div class="d-inline-flex align-items-center justify-content-center flex-shrink-0"
+                     style="width: 42px; height: 42px; background-color: var(--bg-paper, #F5F2EB); border: 1px solid var(--border-hairline, #D6CFC2); border-radius: 2px; color: var(--vermilion, #B93822);">
+                    <i class="bi bi-journal-check fs-5"></i>
                 </div>
                 <div>
                     <div class="d-flex align-items-center gap-2 mb-1">
-                        <span class="badge fw-semibold" style="background-color: #F97316; color: #0F172A;"
+                        <span class="editorial-kicker mb-0"
                               th:text="${wrongCount > 0 ? 'Gia sư AI cá nhân hóa' : 'Thử thách nâng cao'}">Gia sư AI</span>
                     </div>
-                    <h6 class="fw-bold mb-1 text-white"
+                    <h6 class="fw-bold mb-1" style="color: var(--ink-dark, #121417);"
                         th:text="${wrongCount > 0 ? 'Ôn lại đúng ' + wrongCount + ' câu vừa làm sai với EduQuiz AI' : 'Xuất sắc! Thử thách câu hỏi vận dụng nâng cao với EduQuiz AI'}">
                         Ôn lại đúng chỗ vừa sai với EduQuiz AI
                     </h6>
-                    <p class="small mb-0" style="color: #CBD5E1;"
+                    <p class="small mb-0 text-muted"
                        th:text="${wrongCount > 0 ? 'AI phân tích lỗ hổng kiến thức từ bài làm của bạn và tạo bộ câu hỏi luyện tập mới ngay tại chỗ (không tính vào điểm thi).' : 'Bạn đạt điểm tuyệt đối trên đề thi này. Bấm để AI tạo 3 câu hỏi tình huống khó hơn xoay quanh chủ đề vừa thi.'}">
                         Mô tả
                     </p>
@@ -143,10 +156,9 @@
             </div>
             <button type="button"
                     id="openWeakSpotPracticeBtn"
-                    class="btn fw-semibold px-3 py-2 flex-shrink-0"
-                    style="background-color: #F97316; color: #0F172A; border: none;"
+                    class="btn btn-vermilion btn-sm fw-semibold px-3 py-2 flex-shrink-0"
                     onclick="openWeakSpotPracticeModal(false)">
-                <i class="bi bi-lightning-charge-fill me-1"></i>
+                <i class="bi bi-lightning-charge me-1"></i>
                 <span th:text="${wrongCount > 0 ? 'Luyện tập ngay' : 'Thử thách ngay'}">Luyện tập ngay</span>
             </button>
         </div>
@@ -193,19 +205,19 @@
                     </div>
                 </div>
 
-                <div th:if="${q.explanation != null && !#strings.isEmpty(q.explanation)}" class="p-2 px-3 rounded-2 bg-light border small text-muted mb-2">
-                    <i class="bi bi-lightbulb text-warning me-1"></i>
+                <div th:if="${q.explanation != null && !#strings.isEmpty(q.explanation)}" class="p-2 px-3 bg-light border small text-muted mb-2" style="border-radius: 2px;">
+                    <i class="bi bi-lightbulb me-1" style="color:#92400E;"></i>
                     <strong class="text-dark">Lời giải thích:</strong>
                     <span th:text="${q.explanation}"></span>
                 </div>
 
                 <div th:if="${!q.isCorrect}" class="mt-2">
                     <button type="button"
-                            class="btn btn-outline-primary btn-sm ai-explain-btn"
+                            class="btn btn-outline-ink btn-sm ai-explain-btn"
                             onclick="explainWrongQuestion(this)">
-                        <i class="bi bi-stars me-1"></i> Hỏi AI giải thích câu sai này
+                        <i class="bi bi-chat-square-text me-1"></i> Hỏi AI giải thích câu sai này
                     </button>
-                    <div class="ai-explain-box d-none mt-2 p-3 rounded-2 border border-primary-subtle bg-primary-subtle bg-opacity-10 small"></div>
+                    <div class="ai-explain-box d-none mt-2 p-3 border small" style="border-radius: 2px; background-color: var(--bg-paper, #F5F2EB);"></div>
                 </div>
             </div>
         </div>
@@ -213,26 +225,26 @@
     <!-- AI Weak-Spot Practice Modal -->
     <div class="modal fade" id="aiPracticeModal" tabindex="-1" aria-labelledby="aiPracticeModalLabel" aria-hidden="true">
         <div class="modal-dialog modal-lg modal-dialog-scrollable modal-dialog-centered">
-            <div class="modal-content border-0 shadow">
-                <div class="modal-header text-white" style="background-color: #0F172A;">
+            <div class="modal-content" style="border-radius: 2px; border: 1px solid var(--border-hairline, #D6CFC2);">
+                <div class="modal-header" style="background-color: var(--bg-paper, #F5F2EB); border-bottom: 1px solid var(--border-hairline, #D6CFC2);">
                     <div class="d-flex align-items-center gap-2">
-                        <span class="d-inline-flex align-items-center justify-content-center rounded-2"
-                              style="width: 30px; height: 30px; background-color: #1D4ED8;">
-                            <i class="bi bi-stars text-white"></i>
+                        <span class="d-inline-flex align-items-center justify-content-center"
+                              style="width: 30px; height: 30px; background-color: var(--vermilion, #B93822); border-radius: 2px;">
+                            <i class="bi bi-journal-check text-white"></i>
                         </span>
                         <div>
-                            <h6 class="modal-title fw-bold mb-0" id="aiPracticeModalLabel">Ôn tập điểm yếu cùng EduQuiz AI</h6>
-                            <div class="small" style="color: #94A3B8; font-size: 0.75rem;">
+                            <h6 class="modal-title fw-bold mb-0" style="color: var(--ink-dark, #121417);" id="aiPracticeModalLabel">Ôn tập điểm yếu cùng EduQuiz AI</h6>
+                            <div class="small text-muted" style="font-size: 0.75rem;">
                                 Luyện tập tức thì &bull; Không ảnh hưởng điểm bài thi đã nộp
                             </div>
                         </div>
                     </div>
-                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Đóng"></button>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button>
                 </div>
 
                 <div class="modal-body p-4">
                     <div id="aiPracticeLoading" class="text-center py-5">
-                        <div class="spinner-border text-primary mb-3" style="width: 2.5rem; height: 2.5rem;" role="status"></div>
+                        <div class="spinner-border mb-3" style="width: 2.5rem; height: 2.5rem; color: var(--vermilion, #B93822);" role="status"></div>
                         <h6 class="fw-bold mb-1">EduQuiz AI đang phân tích bài làm của bạn...</h6>
                         <p class="text-muted small mb-0">Đang tổng hợp các điểm kiến thức cần củng cố và biên soạn câu hỏi luyện tập mới.</p>
                     </div>
@@ -243,8 +255,8 @@
                     </div>
 
                     <div id="aiPracticeContent" class="d-none">
-                        <div class="p-3 rounded-3 border mb-3" style="background-color: #F8FAFC;">
-                            <div class="fw-semibold text-primary small mb-1">
+                        <div class="p-3 border mb-3" style="background-color: var(--bg-paper, #F5F2EB); border-radius: 2px;">
+                            <div class="fw-semibold small mb-1" style="color: var(--cobalt-accent, #1E3A8A);">
                                 <i class="bi bi-clipboard2-pulse me-1"></i>Nhận xét trọng tâm từ AI
                             </div>
                             <p id="aiPracticeDiagnosis" class="small text-dark mb-2" style="white-space: pre-line;"></p>
@@ -258,13 +270,13 @@
                 </div>
 
                 <div class="modal-footer bg-light border-top d-flex justify-content-between flex-wrap gap-2">
-                    <button type="button" id="aiPracticeRegenerateBtn" class="btn btn-outline-secondary btn-sm d-none"
+                    <button type="button" id="aiPracticeRegenerateBtn" class="btn btn-outline-ink btn-sm d-none"
                             onclick="openWeakSpotPracticeModal(true)">
                         <i class="bi bi-arrow-repeat me-1"></i> Tạo bộ câu mới
                     </button>
                     <div class="d-flex gap-2 ms-auto">
-                        <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Đóng</button>
-                        <button type="button" id="aiPracticeCheckBtn" class="btn btn-primary btn-sm fw-semibold px-3 d-none"
+                        <button type="button" class="btn btn-outline-ink btn-sm" data-bs-dismiss="modal">Đóng</button>
+                        <button type="button" id="aiPracticeCheckBtn" class="btn btn-vermilion btn-sm fw-semibold px-3 d-none"
                                 onclick="gradeWeakSpotPractice()">
                             <i class="bi bi-check2-circle me-1"></i> Kiểm tra kết quả
                         </button>
@@ -531,8 +543,9 @@
                     box.dataset.loaded = 'true';
                     box.innerHTML = '';
                     const title = document.createElement('div');
-                    title.className = 'fw-semibold text-primary mb-1';
-                    title.innerHTML = '<i class="bi bi-stars me-1"></i>Giải thích từ EduQuiz AI';
+                    title.className = 'fw-semibold mb-1';
+                    title.style.color = '#1E3A8A';
+                    title.innerHTML = '<i class="bi bi-chat-square-text me-1"></i>Giải thích từ EduQuiz AI';
                     const content = document.createElement('div');
                     content.style.whiteSpace = 'pre-line';
                     content.textContent = data.reply;
@@ -540,11 +553,19 @@
                     box.appendChild(content);
                     btn.innerHTML = '<i class="bi bi-eye-slash me-1"></i> Ẩn/hiện giải thích AI';
                 } else {
-                    box.innerHTML = '<span class="text-danger">' + (data.message || 'Không thể lấy giải thích từ AI lúc này.') + '</span>';
+                    box.textContent = '';
+                    const errSpan = document.createElement('span');
+                    errSpan.className = 'text-danger';
+                    errSpan.textContent = data.message || 'Không thể lấy giải thích từ AI lúc này.';
+                    box.appendChild(errSpan);
                     btn.innerHTML = originalHtml;
                 }
             } catch (err) {
-                box.innerHTML = '<span class="text-danger">Lỗi kết nối khi gọi Trợ lý AI.</span>';
+                box.textContent = '';
+                const errSpan = document.createElement('span');
+                errSpan.className = 'text-danger';
+                errSpan.textContent = 'Lỗi kết nối khi gọi Trợ lý AI.';
+                box.appendChild(errSpan);
                 btn.innerHTML = originalHtml;
             } finally {
                 btn.disabled = false;

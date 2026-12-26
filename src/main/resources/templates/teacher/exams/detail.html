@@ -248,6 +248,11 @@
                         </div>
                     </div>
 
+                    <div id="manualModalAlertBox" class="alert alert-danger d-none py-2 px-3 small mb-3" role="alert">
+                        <i class="bi bi-exclamation-triangle-fill me-2"></i>
+                        <span id="manualModalAlertMsg"></span>
+                    </div>
+
                     <div id="modalQuestionsList" class="d-flex flex-column gap-2" style="max-height: 400px; overflow-y: auto;">
                         <div class="text-center py-4 text-muted">
                             <span class="spinner-border spinner-border-sm me-1"></span> Đang tải câu hỏi...
@@ -316,8 +321,25 @@
         }
 
         function openManualPickerModal() {
+            hideManualModalAlert();
             manualPickerModalInstance.show();
             loadAvailableQuestions();
+        }
+
+        function showManualModalAlert(msg) {
+            const box = document.getElementById('manualModalAlertBox');
+            const msgEl = document.getElementById('manualModalAlertMsg');
+            if (box && msgEl) {
+                msgEl.textContent = msg;
+                box.classList.remove('d-none');
+            } else {
+                showJsAlert(msg);
+            }
+        }
+
+        function hideManualModalAlert() {
+            const box = document.getElementById('manualModalAlertBox');
+            if (box) box.classList.add('d-none');
         }
 
         async function loadAvailableQuestions() {
@@ -387,11 +409,12 @@
         }
 
         async function submitManualQuestions() {
+            hideManualModalAlert();
             const checked = document.querySelectorAll('.modal-q-check:checked:not(:disabled)');
             const ids = Array.from(checked).map(c => parseInt(c.value));
 
             if (ids.length === 0) {
-                alert("Vui lòng tích chọn ít nhất 1 câu hỏi để thêm vào đề!");
+                showManualModalAlert("Vui lòng tích chọn ít nhất 1 câu hỏi để thêm vào đề!");
                 return;
             }
 
@@ -413,11 +436,11 @@
                 if (response.ok && res.success) {
                     window.location.reload();
                 } else {
-                    alert(res.message || "Lỗi khi thêm câu hỏi!");
+                    showManualModalAlert(res.message || "Lỗi khi thêm câu hỏi!");
                 }
             } catch (err) {
                 console.error(err);
-                alert("Lỗi kết nối máy chủ: " + err.message);
+                showManualModalAlert("Lỗi kết nối máy chủ: " + err.message);
             } finally {
                 btn.disabled = false;
                 btn.innerHTML = '<i class="bi bi-plus-circle me-1"></i> Thêm vào đề thi';

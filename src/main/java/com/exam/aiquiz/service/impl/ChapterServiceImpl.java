@@ -85,8 +85,13 @@ public class ChapterServiceImpl implements ChapterService {
     public Chapter updateChapter(Long id, ChapterFormDTO dto, Long teacherId) {
         Chapter chapter = getChapterByIdAndTeacher(id, teacherId);
 
-        // Kiểm tra nếu chuyển chương sang môn học khác
+        // Kiểm tra nếu chuyển chương sang môn học khác: chặn nếu đã có câu hỏi liên kết để không làm lệch Question.subject
         if (!chapter.getSubject().getId().equals(dto.getSubjectId())) {
+            long questionCount = questionRepository.countByChapter_Id(id);
+            if (questionCount > 0) {
+                throw new BusinessRuleException("Không thể chuyển chương đang có " + questionCount
+                        + " câu hỏi sang môn học khác!");
+            }
             Subject newSubject = subjectService.getSubjectByIdAndTeacher(dto.getSubjectId(), teacherId);
             chapter.setSubject(newSubject);
         }

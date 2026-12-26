@@ -134,6 +134,7 @@
                                     <option value="gemini-2.5-flash-lite"></option>
                                     <option value="llama-3.3-70b-versatile"></option>
                                     <option value="meta-llama/llama-3.3-70b-instruct:free"></option>
+                                    <option value="qwen2.5:3b"></option>
                                     <option value="qwen2.5:7b"></option>
                                     <option value="llama3.2"></option>
                                 </datalist>
@@ -237,7 +238,7 @@
                 },
                 OLLAMA: {
                     baseUrl: 'http://localhost:11434/v1',
-                    model: 'qwen2.5:7b',
+                    model: 'qwen2.5:3b',
                     placeholder: 'Không cần API Key cho Ollama chạy trên máy',
                     optionalKey: true
                 }
@@ -273,6 +274,81 @@
                 highlightActivePreset(providerInput.value || 'GEMINI');
             }
 
+            async function fetchAvailableModels(silentOnError) {
+                const originalHtml = fetchModelsBtn ? fetchModelsBtn.innerHTML : '';
+                if (fetchModelsBtn) {
+                    fetchModelsBtn.disabled = true;
+                    fetchModelsBtn.innerHTML = '<span class="spinner-border spinner-border-sm"></span>';
+                }
+
+                const csrfToken = document.querySelector('meta[name="_csrf"]')?.getAttribute('content');
+                const csrfHeader = document.querySelector('meta[name="_csrf_header"]')?.getAttribute('content');
+                const headers = { 'Content-Type': 'application/json' };
+                if (csrfToken && csrfHeader) headers[csrfHeader] = csrfToken;
+
+                try {
+                    const response = await fetch('/api/admin/settings/ai/models', {
+                        method: 'POST',
+                        headers: headers,
+                        body: JSON.stringify({
+                            provider: providerInput ? providerInput.value.trim() : '',
+                            apiKey: keyInput ? keyInput.value.trim() : '',
+                            baseUrl: baseUrlInput ? baseUrlInput.value.trim() : ''
+                        })
+                    });
+                    const data = await response.json().catch(() => null);
+                    if (!response.ok || !data || !data.success) {
+                        if (!silentOnError) {
+                            renderTestResult(false, 'Không tải được danh sách model',
+                                (data && data.message) ? data.message : 'Vui lòng kiểm tra lại API Key, Base URL hoặc đảm bảo Ollama đang chạy (ollama serve).');
+                        } else if (providerInput && providerInput.value === 'OLLAMA') {
+                            renderTestResult(false, 'Chưa phát hiện dịch vụ Ollama Local đang chạy',
+                                'Hãy mở PowerShell chạy "ollama serve" rồi bấm "Kiểm tra kết nối". Đang dùng gợi ý mặc định: ' + (modelInput ? modelInput.value : 'qwen2.5:3b'));
+                        }
+                        return [];
+                    }
+                    const models = Array.isArray(data.models) ? data.models : [];
+                    if (modelDatalist && models.length > 0) {
+                        modelDatalist.innerHTML = '';
+                        models.forEach(function (m) {
+                            const opt = document.createElement('option');
+                            opt.value = m;
+                            modelDatalist.appendChild(opt);
+                        });
+                    }
+                    if (fetchedModelsWrap) {
+                        fetchedModelsWrap.innerHTML = '';
+                        fetchedModelsWrap.classList.remove('d-none');
+                        models.slice(0, 10).forEach(function (m) {
+                            const chip = document.createElement('button');
+                            chip.type = 'button';
+                            chip.className = 'ai-chip-btn font-mono-num';
+                            chip.textContent = m;
+                            chip.addEventListener('click', function () {
+                                if (modelInput) modelInput.value = m;
+                            });
+                            fetchedModelsWrap.appendChild(chip);
+                        });
+                    }
+                    if (models.length > 0 && modelInput && !models.includes(modelInput.value.trim())) {
+                        modelInput.value = models[0];
+                    }
+                    renderTestResult(true, 'Đã tải ' + models.length + ' model khả dụng từ API',
+                        'Bấm vào một chip model bên dưới ô Tên Model AI để chọn nhanh.');
+                    return models;
+                } catch (err) {
+                    if (!silentOnError) {
+                        renderTestResult(false, 'Lỗi mạng khi tải danh sách model', 'Vui lòng kiểm tra lại kết nối máy chủ.');
+                    }
+                    return [];
+                } finally {
+                    if (fetchModelsBtn) {
+                        fetchModelsBtn.disabled = false;
+                        fetchModelsBtn.innerHTML = originalHtml;
+                    }
+                }
+            }
+
             presetBtns.forEach(function (btn) {
                 btn.addEventListener('click', function () {
                     const p = btn.getAttribute('data-provider');
@@ -283,6 +359,9 @@
                     if (modelInput) modelInput.value = cfg.model;
                     if (keyInput) keyInput.placeholder = cfg.placeholder;
                     highlightActivePreset(p);
+                    if (p === 'OLLAMA') {
+                        fetchAvailableModels(true);
+                    }
                 });
             });
 
@@ -317,63 +396,8 @@
             }
 
             if (fetchModelsBtn) {
-                fetchModelsBtn.addEventListener('click', async function () {
-                    const originalHtml = fetchModelsBtn.innerHTML;
-                    fetchModelsBtn.disabled = true;
-                    fetchModelsBtn.innerHTML = '<span class="spinner-border spinner-border-sm"></span>';
-
-                    const csrfToken = document.querySelector('meta[name="_csrf"]')?.getAttribute('content');
-                    const csrfHeader = document.querySelector('meta[name="_csrf_header"]')?.getAttribute('content');
-                    const headers = { 'Content-Type': 'application/json' };
-                    if (csrfToken && csrfHeader) headers[csrfHeader] = csrfToken;
-
-                    try {
-                        const response = await fetch('/api/admin/settings/ai/models', {
-                            method: 'POST',
-                            headers: headers,
-                            body: JSON.stringify({
-                                provider: providerInput ? providerInput.value.trim() : '',
-                                apiKey: keyInput ? keyInput.value.trim() : '',
-                                baseUrl: baseUrlInput ? baseUrlInput.value.trim() : ''
-                            })
-                        });
-                        const data = await response.json().catch(() => null);
-                        if (!response.ok || !data || !data.success) {
-                            renderTestResult(false, 'Không tải được danh sách model',
-                                (data && data.message) ? data.message : 'Vui lòng kiểm tra lại API Key hoặc Base URL.');
-                            return;
-                        }
-                        const models = Array.isArray(data.models) ? data.models : [];
-                        if (modelDatalist && models.length > 0) {
-                            modelDatalist.innerHTML = '';
-                            models.forEach(function (m) {
-                                const opt = document.createElement('option');
-                                opt.value = m;
-                                modelDatalist.appendChild(opt);
-                            });
-                        }
-                        if (fetchedModelsWrap) {
-                            fetchedModelsWrap.innerHTML = '';
-                            fetchedModelsWrap.classList.remove('d-none');
-                            models.slice(0, 10).forEach(function (m) {
-                                const chip = document.createElement('button');
-                                chip.type = 'button';
-                                chip.className = 'ai-chip-btn font-mono-num';
-                                chip.textContent = m;
-                                chip.addEventListener('click', function () {
-                                    if (modelInput) modelInput.value = m;
-                                });
-                                fetchedModelsWrap.appendChild(chip);
-                            });
-                        }
-                        renderTestResult(true, 'Đã tải ' + models.length + ' model khả dụng từ API',
-                            'Bấm vào một chip model bên dưới ô Tên Model AI để chọn nhanh.');
-                    } catch (err) {
-                        renderTestResult(false, 'Lỗi mạng khi tải danh sách model', 'Vui lòng thử lại.');
-                    } finally {
-                        fetchModelsBtn.disabled = false;
-                        fetchModelsBtn.innerHTML = originalHtml;
-                    }
+                fetchModelsBtn.addEventListener('click', function () {
+                    fetchAvailableModels(false);
                 });
             }
 

@@ -5,20 +5,30 @@
     <th:block id="pageHead">
         <style>
             .option-box {
-                border: 1px solid var(--border-color);
-                border-radius: 8px;
+                border: 1px solid var(--border-hairline, #D6CFC2);
+                border-radius: 2px;
                 padding: 12px 16px;
                 margin-bottom: 8px;
+                background-color: #FFFFFF;
             }
-            .option-correct-chosen { background-color: #d1e7dd; border-color: #198754; color: #0f5132; }
-            .option-wrong-chosen { background-color: #f8d7da; border-color: #dc3545; color: #842029; }
-            .option-correct-unchosen { background-color: #f0fdf4; border-color: #22c55e; border-style: dashed; color: #15803d; }
-            .score-circle {
-                width: 96px; height: 96px;
-                border-radius: 50%;
+            .option-correct-chosen { background-color: #ECFDF5; border-color: #166534; color: #14532D; }
+            .option-wrong-chosen { background-color: #FEF2F2; border-color: #991B1B; color: #7F1D1D; }
+            .option-correct-unchosen { background-color: #F5F2EB; border-color: #166534; border-style: dashed; color: #166534; }
+            .score-ledger-box {
+                width: 112px; height: 112px;
+                border-radius: 2px;
                 display: flex; flex-direction: column;
                 align-items: center; justify-content: center;
                 margin: 0 auto;
+                border: 2px solid;
+            }
+            .score-ledger-pass { background-color: #ECFDF5; border-color: #166534; color: #166534; }
+            .score-ledger-fail { background-color: #FEF2F2; border-color: #991B1B; color: #991B1B; }
+            .meta-cell {
+                padding: 12px 14px;
+                background-color: var(--bg-paper, #F5F2EB);
+                border: 1px solid var(--border-hairline, #D6CFC2);
+                border-radius: 2px;
             }
         </style>
     </th:block>
@@ -34,30 +44,28 @@
         </ol>
     </nav>
 
-    <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+    <div class="editorial-page-head">
         <div>
-            <h1 class="page-header-title">Chi tiết bài làm sinh viên</h1>
-            <p class="page-header-subtitle">Xem phương án sinh viên đã lựa chọn, đáp án đối chiếu và lời giải thích</p>
+            <span class="editorial-kicker" th:text="${result.subjectCode + ' · ' + result.subjectName}">Môn học</span>
+            <h1 class="editorial-page-title">Chi tiết bài làm sinh viên</h1>
+            <p class="editorial-page-subtitle">Xem phương án sinh viên đã lựa chọn, nhật ký giám sát phòng thi và đáp án đối chiếu</p>
         </div>
-        <a th:href="@{'/teacher/exams/' + ${examId} + '/results'}" class="btn btn-outline-secondary btn-sm">
+        <a th:href="@{'/teacher/exams/' + ${examId} + '/results'}" class="btn btn-outline-ink btn-sm">
             <i class="bi bi-arrow-left me-1"></i> Quay lại Bảng điểm
         </a>
     </div>
 
     <!-- Overview Card -->
     <div class="card mb-4 overflow-hidden">
-        <div class="card-header py-3 px-4 d-flex justify-content-between align-items-center">
+        <div class="card-header card-header-oep d-flex flex-wrap justify-content-between align-items-center gap-2">
             <div>
-                <span class="badge bg-primary-subtle text-primary border border-primary-subtle fw-medium mb-1">
-                    <span th:text="${result.subjectCode} + ' - ' + ${result.subjectName}">Môn học</span>
-                </span>
                 <h5 class="fw-bold mb-0" th:text="${result.examTitle}">Tiêu đề đề thi</h5>
             </div>
-            <div>
-                <span th:if="${result.status.name() == 'SUBMITTED'}" class="badge bg-success-subtle text-success border border-success-subtle px-3 py-2">
+            <div class="d-flex align-items-center gap-2">
+                <span th:if="${result.status.name() == 'SUBMITTED'}" class="badge bg-success-subtle text-success border border-success-subtle px-2 py-1">
                     <i class="bi bi-check-circle me-1"></i>Đã nộp bài
                 </span>
-                <span th:if="${result.status.name() == 'TIMEOUT'}" class="badge bg-danger-subtle text-danger border border-danger-subtle px-3 py-2">
+                <span th:if="${result.status.name() == 'TIMEOUT'}" class="badge bg-danger-subtle text-danger border border-danger-subtle px-2 py-1">
                     <i class="bi bi-stopwatch me-1"></i>Hết giờ (Timeout)
                 </span>
             </div>
@@ -66,53 +74,112 @@
         <div class="card-body p-4">
             <div class="row align-items-center g-4">
                 <div class="col-md-4 text-center border-end">
-                    <div class="score-circle mb-3"
-                         th:classappend="${result.passed} ? 'bg-success text-white' : 'bg-danger text-white'">
-                        <span class="fs-2 fw-bold lh-1" th:text="${result.totalScore}">8.5</span>
-                        <small class="opacity-75">/ 10</small>
+                    <div class="score-ledger-box mb-3"
+                         th:classappend="${result.passed} ? 'score-ledger-pass' : 'score-ledger-fail'">
+                        <span class="fs-2 fw-bold lh-1 font-mono-num" th:text="${result.totalScore}">8.5</span>
+                        <small class="font-mono-num mt-1 opacity-75">/ 10.0</small>
                     </div>
                     <div>
-                        <span th:if="${result.passed}" class="badge bg-success px-3 py-2 rounded-pill">ĐẠT TIÊU CHUẨN</span>
-                        <span th:unless="${result.passed}" class="badge bg-danger px-3 py-2 rounded-pill">CHƯA ĐẠT</span>
+                        <span th:if="${result.passed}" class="badge px-3 py-1" style="background:#ECFDF5;color:#166534;border:1px solid #BBF7D0;">ĐẠT TIÊU CHUẨN</span>
+                        <span th:unless="${result.passed}" class="badge px-3 py-1" style="background:#FEF2F2;color:#991B1B;border:1px solid #FECACA;">CHƯA ĐẠT</span>
                     </div>
-                    <small class="text-muted d-block mt-2">Điểm chuẩn: <strong th:text="${result.passScore}">5.0</strong> đ</small>
+                    <small class="text-muted d-block mt-2">Điểm chuẩn: <strong class="font-mono-num" th:text="${result.passScore}">5.0</strong> đ</small>
                 </div>
 
                 <div class="col-md-8">
                     <div class="row g-3">
                         <div class="col-sm-6">
-                            <div class="p-3 bg-light rounded-3 border">
+                            <div class="meta-cell">
                                 <div class="text-muted small mb-1">Số câu đúng</div>
-                                <h5 class="fw-bold mb-0">
-                                    <span class="text-success" th:text="${result.correctCount}">17</span> /
+                                <h5 class="fw-bold mb-0 font-mono-num">
+                                    <span style="color:#166534;" th:text="${result.correctCount}">17</span> /
                                     <span th:text="${result.totalQuestions}">20</span> câu
                                 </h5>
                             </div>
                         </div>
                         <div class="col-sm-6">
-                            <div class="p-3 bg-light rounded-3 border">
+                            <div class="meta-cell">
                                 <div class="text-muted small mb-1">Thời gian làm bài</div>
-                                <h5 class="fw-bold mb-0">
+                                <h5 class="fw-bold mb-0 font-mono-num">
                                     <span th:text="${result.durationSpentSeconds / 60}">35</span> phút
                                     <span th:text="${result.durationSpentSeconds % 60}">12</span> giây
                                 </h5>
                             </div>
                         </div>
                         <div class="col-sm-6">
-                            <div class="p-3 bg-light rounded-3 border">
+                            <div class="meta-cell">
                                 <div class="text-muted small mb-1">Thời gian bắt đầu</div>
-                                <span class="fw-medium small" th:text="${#temporals.format(result.startedAt, 'dd/MM/yyyy HH:mm:ss')}">23/11/2026</span>
+                                <span class="fw-medium small font-mono-num" th:text="${result.startedAt != null ? #temporals.format(result.startedAt, 'dd/MM/yyyy HH:mm:ss') : '—'}">23/11/2026</span>
                             </div>
                         </div>
                         <div class="col-sm-6">
-                            <div class="p-3 bg-light rounded-3 border">
+                            <div class="meta-cell">
                                 <div class="text-muted small mb-1">Thời gian nộp bài</div>
-                                <span class="fw-medium small" th:text="${#temporals.format(result.submittedAt, 'dd/MM/yyyy HH:mm:ss')}">23/11/2026</span>
+                                <span class="fw-medium small font-mono-num" th:text="${result.submittedAt != null ? #temporals.format(result.submittedAt, 'dd/MM/yyyy HH:mm:ss') : '—'}">23/11/2026</span>
                             </div>
                         </div>
                     </div>
                 </div>
             </div>
+        </div>
+    </div>
+
+    <!-- Exam Monitoring / Violation Log Card -->
+    <div class="card mb-4 overflow-hidden">
+        <div class="card-header card-header-oep d-flex flex-wrap justify-content-between align-items-center gap-2">
+            <h6 class="fw-bold mb-0"><i class="bi bi-shield-exclamation me-2" style="color: var(--vermilion, #B93822);"></i>Nhật ký giám sát phòng thi</h6>
+            <span th:if="${result.violationCount > 0}"
+                  class="badge font-mono-num px-2 py-1"
+                  style="background:#FEF2F2;color:#991B1B;border:1px solid #FECACA;"
+                  th:text="'Tổng số lần rời màn hình: ' + ${result.violationCount}">Tổng: 1</span>
+            <span th:unless="${result.violationCount > 0}"
+                  class="badge font-mono-num px-2 py-1"
+                  style="background:#ECFDF5;color:#166534;border:1px solid #BBF7D0;">Tổng số lần rời màn hình: 0</span>
+        </div>
+
+        <div th:if="${result.violations == null or #lists.isEmpty(result.violations)}" class="card-body py-4 text-center text-muted">
+            <i class="bi bi-shield-check fs-4 d-block mb-1" style="color:#166534;"></i>
+            <span th:if="${result.violationCount == 0}" class="small">Chưa phát sinh vi phạm rời màn hình trong lượt thi này.</span>
+            <span th:if="${result.violationCount > 0}" class="small">
+                Đã ghi nhận <strong class="font-mono-num" th:text="${result.violationCount}">1</strong> lần rời màn hình (chưa có bản ghi chi tiết thời điểm).
+            </span>
+        </div>
+
+        <div th:unless="${result.violations == null or #lists.isEmpty(result.violations)}" class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead>
+                <tr>
+                    <th class="ps-3" style="width: 60px;">STT</th>
+                    <th style="width: 220px;">Loại vi phạm</th>
+                    <th>Chi tiết sự kiện</th>
+                    <th class="pe-3" style="width: 190px;">Thời gian xảy ra</th>
+                </tr>
+                </thead>
+                <tbody>
+                <tr th:each="v, vStat : ${result.violations}">
+                    <td class="ps-3 small text-muted font-mono-num" th:text="${vStat.count}">1</td>
+                    <td>
+                        <span th:if="${v.violationType == 'TAB_HIDDEN'}"
+                              class="badge font-mono-num"
+                              style="background:#FEF2F2;color:#991B1B;border:1px solid #FECACA;">TAB_HIDDEN</span>
+                        <span th:if="${v.violationType == 'WINDOW_BLUR'}"
+                              class="badge font-mono-num"
+                              style="background:#FFFBEB;color:#92400E;border:1px solid #FDE68A;">WINDOW_BLUR</span>
+                        <span th:if="${v.violationType != 'TAB_HIDDEN' and v.violationType != 'WINDOW_BLUR'}"
+                              class="badge bg-secondary-subtle text-dark border font-mono-num"
+                              th:text="${v.violationType}">VIOLATION</span>
+                    </td>
+                    <td class="small text-dark">
+                        <span th:if="${v.details != null and !#strings.isEmpty(v.details)}" th:text="${v.details}">Chuyển tab / rời cửa sổ thi</span>
+                        <span th:if="${v.details == null or #strings.isEmpty(v.details)}" class="text-muted">
+                            <span th:text="${v.violationType == 'TAB_HIDDEN' ? 'Sinh viên chuyển sang tab khác hoặc thu nhỏ trình duyệt' : (v.violationType == 'WINDOW_BLUR' ? 'Cửa sổ làm bài mất tiêu điểm (blur)' : 'Phát hiện rời màn hình làm bài')}">Chi tiết</span>
+                        </span>
+                    </td>
+                    <td class="pe-3 small text-muted font-mono-num"
+                        th:text="${v.occurredAt != null ? #temporals.format(v.occurredAt, 'dd/MM/yyyy HH:mm:ss') : '—'}">25/12/2026 10:00:00</td>
+                </tr>
+                </tbody>
+            </table>
         </div>
     </div>
 
@@ -157,7 +224,7 @@
                     </div>
                 </div>
 
-                <div th:if="${q.explanation != null && !#strings.isEmpty(q.explanation)}" class="p-2 px-3 rounded-2 bg-light border small text-muted">
+                <div th:if="${q.explanation != null && !#strings.isEmpty(q.explanation)}" class="p-2 px-3 bg-light border small text-muted" style="border-radius: 2px;">
                     <i class="bi bi-lightbulb text-warning me-1"></i>
                     <strong class="text-dark">Giải thích:</strong>
                     <span th:text="${q.explanation}"></span>

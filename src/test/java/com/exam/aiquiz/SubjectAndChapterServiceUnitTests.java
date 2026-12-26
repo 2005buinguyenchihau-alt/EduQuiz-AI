@@ -306,4 +306,21 @@ class SubjectAndChapterServiceUnitTests {
         assertThat(list.get(0).questionCount()).isEqualTo(15L);
         assertThat(list.get(0).subjectName()).isEqualTo("Nhập Môn Lập Trình");
     }
+
+    @Test
+    @DisplayName("UNIT 15: Chặn chuyển chương sang môn học khác khi chương đang có câu hỏi")
+    void testUpdateChapterMoveSubjectWithQuestionsFails() {
+        when(chapterRepository.findById(10L)).thenReturn(Optional.of(chapterA1));
+        when(questionRepository.countByChapter_Id(10L)).thenReturn(3L);
+
+        ChapterFormDTO moveDto = ChapterFormDTO.builder()
+                .subjectId(2L)
+                .chapterNumber(1)
+                .chapterTitle("Chuyển môn không hợp lệ")
+                .build();
+
+        assertThatThrownBy(() -> chapterService.updateChapter(10L, moveDto, 101L))
+                .isInstanceOf(BusinessRuleException.class)
+                .hasMessageContaining("Không thể chuyển chương đang có 3 câu hỏi");
+    }
 }

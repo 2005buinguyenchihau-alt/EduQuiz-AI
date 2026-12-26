@@ -26,7 +26,7 @@ public interface AiConfigService {
 
     String DEFAULT_GROQ_MODEL = "llama-3.3-70b-versatile";
     String DEFAULT_OPENROUTER_MODEL = "meta-llama/llama-3.3-70b-instruct:free";
-    String DEFAULT_OLLAMA_MODEL = "qwen2.5:7b";
+    String DEFAULT_OLLAMA_MODEL = "qwen2.5:3b";
 
     String getEffectiveApiKey();
 

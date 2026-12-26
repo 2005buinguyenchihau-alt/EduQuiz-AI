@@ -308,7 +308,7 @@ public class ExamStatisticsServiceImpl implements ExamStatisticsService {
 
         StringBuilder csv = new StringBuilder();
         // Dòng tiêu đề CSV
-        csv.append("STT,Họ và tên,Tên đăng nhập,Email,Thời gian bắt đầu,Thời gian nộp bài,Trạng thái,Số câu đúng,Điểm số,Kết quả\n");
+        csv.append("STT,Họ và tên,Tên đăng nhập,Email,Thời gian bắt đầu,Thời gian nộp bài,Trạng thái,Số câu đúng,Điểm số,Kết quả,Số lần rời màn hình\n");
 
         int stt = 1;
         for (ExamAttempt att : completedAttempts) {
@@ -321,6 +321,7 @@ public class ExamStatisticsServiceImpl implements ExamStatisticsService {
             String correctStr = (att.getCorrectCount() != null ? att.getCorrectCount() : 0) + "/" + exam.getTotalQuestions();
             double score = att.getTotalScore() != null ? att.getTotalScore() : 0.0;
             String resultStr = (score >= exam.getPassScore()) ? "Đạt" : "Chưa đạt";
+            int violationCount = att.getViolationCount() != null ? att.getViolationCount() : 0;
 
             csv.append(stt++).append(",")
                     .append(escapeCsv(studentName)).append(",")
@@ -331,7 +332,8 @@ public class ExamStatisticsServiceImpl implements ExamStatisticsService {
                     .append(escapeCsv(statusStr)).append(",")
                     .append(escapeCsv(correctStr)).append(",")
                     .append(score).append(",")
-                    .append(escapeCsv(resultStr)).append("\n");
+                    .append(escapeCsv(resultStr)).append(",")
+                    .append(violationCount).append("\n");
         }
 
         ByteArrayOutputStream out = new ByteArrayOutputStream();

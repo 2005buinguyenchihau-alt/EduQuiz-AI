@@ -55,6 +55,7 @@ public class DataSeeder implements CommandLineRunner {
 
         // 2. Kiểm tra Idempotent cho Môn học & Ngân hàng câu hỏi
         if (questionRepository.count() >= 60) {
+            ensureSecondDemoPublishedExam(teacher1);
             refreshDemoPublishedExamWindow();
             log.info("DemoDataSeeder: Ngân hàng câu hỏi đã có {} câu, bỏ qua quá trình sinh dữ liệu mẫu.", questionRepository.count());
             return;
@@ -318,11 +319,50 @@ public class DataSeeder implements CommandLineRunner {
         attachQuestionsToExam(examPublished, seededQuestions, 20);
         attachQuestionsToExam(examClosed, seededQuestions, 20);
         attachQuestionsToExam(examDraft, seededQuestions, 10);
+        ensureSecondDemoPublishedExam(teacher1);
 
         // 7. Khởi tạo 16 lượt thi mẫu với phổ điểm rải đều ở cả 5 khoảng [0-2) đến [8-10] cho Đề thi CLOSED
         seedCompletedExamAttempts(examClosed, List.of(student1, student2, student3, student4, student5));
 
-        log.info("DemoDataSeeder: Hoàn tất khởi tạo toàn bộ dữ liệu mẫu Demo (154/154 Unit Tests an toàn).");
+        log.info("DemoDataSeeder: Hoàn tất khởi tạo dữ liệu mẫu EduQuiz AI.");
+    }
+
+    private void ensureSecondDemoPublishedExam(User teacher) {
+        if (teacher == null) {
+            return;
+        }
+        String secondDemoTitle = "Kiểm tra Thực hành Cơ sở dữ liệu & SQL";
+        List<Exam> existing = examRepository.findByCreatedBy_Id(teacher.getId());
+        for (Exam e : existing) {
+            if (secondDemoTitle.equalsIgnoreCase(e.getTitle())) {
+                return;
+            }
+        }
+        List<Subject> subjects = subjectRepository.findByTeacher_Id(teacher.getId());
+        Subject cs201 = subjects.stream()
+                .filter(s -> "CS201".equalsIgnoreCase(s.getSubjectCode()))
+                .findFirst()
+                .orElse(subjects.isEmpty() ? null : subjects.get(0));
+        if (cs201 == null) {
+            return;
+        }
+        List<Question> dbQuestions = questionRepository.findBySubject_IdAndIsActiveTrue(cs201.getId());
+        if (dbQuestions.isEmpty()) {
+            return;
+        }
+        LocalDateTime now = LocalDateTime.now();
+        Exam secondExam = createExamIfNotExists(
+                secondDemoTitle,
+                "Đề thi mở dự phòng cho demo phòng thi trực tuyến môn Cơ sở dữ liệu (15 câu, tổng điểm chuẩn 10.00).",
+                cs201,
+                teacher,
+                ExamStatus.PUBLISHED,
+                30,
+                5.0,
+                now.minusDays(1),
+                now.plusDays(90)
+        );
+        attachQuestionsToExam(secondExam, dbQuestions, 15);
     }
 
     private void refreshDemoPublishedExamWindow() {

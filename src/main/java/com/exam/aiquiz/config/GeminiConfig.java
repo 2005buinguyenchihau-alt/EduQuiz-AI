@@ -440,6 +440,9 @@ public class GeminiConfig {
             return "API Key của " + providerLabel + " không hợp lệ hoặc không có quyền truy cập (mã lỗi " + statusCode + ")." + safeDetail;
         }
         if (statusCode == 404) {
+            if (AiConfigService.PROVIDER_OLLAMA.equalsIgnoreCase(provider)) {
+                return "Không tìm thấy model '" + modelName + "' trên Ollama Local (mã lỗi 404). Hãy chạy 'ollama pull " + modelName + "' hoặc bấm nút 'Lấy model' để chọn model đã cài." + safeDetail;
+            }
             return "Không tìm thấy model '" + modelName + "' trên " + providerLabel + " (mã lỗi 404)." + safeDetail;
         }
         if (statusCode == 429) {

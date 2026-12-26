@@ -465,5 +465,53 @@ class SecurityAndAuthTests {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"violationType\": \"TAB_HIDDEN\"}"))
                 .andExpect(status().isForbidden());
+
+        // Kiểm tra F5 lại trang thi -> badge vẫn giữ violationCount = 1 (không reset về 0)
+        mockMvc.perform(get("/student/attempts/" + attemptId + "/take")
+                        .with(user(studentDetails)))
+                .andExpect(status().isOk())
+                .andExpect(content().string(Matchers.containsString("id=\"violationCountText\">1<")));
+
+        // Sinh viên nộp bài thành công, sau đó bấm nộp lần 2 bị chặn
+        mockMvc.perform(post("/student/attempts/" + attemptId + "/submit")
+                        .with(user(studentDetails))
+                        .with(csrf()))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/student/attempts/" + attemptId + "/result"));
+
+        mockMvc.perform(post("/student/attempts/" + attemptId + "/submit")
+                        .with(user(studentDetails))
+                        .with(csrf()))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/student/attempts/" + attemptId + "/take"))
+                .andExpect(flash().attributeExists("errorMessage"));
+
+        // Phân quyền: sinh viên không được xem màn hình attempt-detail hay results của giảng viên
+        mockMvc.perform(get("/teacher/exams/" + exam.getId() + "/attempts/" + attemptId)
+                        .with(user(studentDetails)))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(get("/student/attempts/" + attemptId + "/result")
+                        .with(user(new CustomUserDetails(student2))))
+                .andExpect(status().isForbidden());
+
+        // Giảng viên sở hữu đề thi xem được bảng điểm, nhật ký vi phạm & CSV có cột Số lần rời màn hình
+        if (exam.getCreatedBy() != null) {
+            CustomUserDetails ownerDetails = new CustomUserDetails(exam.getCreatedBy());
+            mockMvc.perform(get("/teacher/exams/" + exam.getId() + "/results")
+                            .with(user(ownerDetails)))
+                    .andExpect(status().isOk())
+                    .andExpect(content().string(Matchers.containsString("Số lần rời màn hình")));
+
+            mockMvc.perform(get("/teacher/exams/" + exam.getId() + "/attempts/" + attemptId)
+                            .with(user(ownerDetails)))
+                    .andExpect(status().isOk())
+                    .andExpect(content().string(Matchers.containsString("Nhật ký giám sát phòng thi")))
+                    .andExpect(content().string(Matchers.containsString("TAB_HIDDEN")));
+
+            mockMvc.perform(get("/teacher/exams/" + exam.getId() + "/results/export")
+                            .with(user(ownerDetails)))
+                    .andExpect(status().isOk())
+                    .andExpect(content().string(Matchers.containsString("Số lần rời màn hình")));
+        }
     }
 }

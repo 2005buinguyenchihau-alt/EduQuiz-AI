@@ -133,7 +133,10 @@
                                 <span id="numQuestionsBadge" class="role-pill role-pill-teacher font-mono-num">5 câu</span>
                             </div>
                             <input type="range" class="form-range" id="numQuestions" name="numQuestions" min="1" max="20" value="5"
-                                   oninput="document.getElementById('numQuestionsBadge').innerText = this.value + ' câu'">
+                                   oninput="onNumQuestionsChanged(this.value)">
+                            <div id="durationEstimateHint" class="form-text small text-muted mt-1">
+                                Dự kiến ~10–25 giây cho 3–5 câu với mô hình AI cục bộ.
+                            </div>
                         </div>
 
                         <div class="mb-3">
@@ -183,9 +186,10 @@
                         <span class="visually-hidden">Đang xử lý...</span>
                     </div>
                     <h2 class="h5 font-serif fw-semibold">Đang phân tích tài liệu và sinh câu hỏi...</h2>
-                    <p class="text-muted small mb-0">
-                        Hệ thống đang trích xuất văn bản từ PDF và gọi mô hình AI. Vui lòng đợi trong giây lát.
+                    <p class="text-muted small mb-1" id="loadingEtaText">
+                        Hệ thống đang trích xuất văn bản từ PDF và gọi mô hình AI. Vui lòng giữ nguyên trang trong khoảng 10–25 giây.
                     </p>
+                    <small class="text-muted font-mono-num">Không bấm tải lại hoặc gửi nhiều yêu cầu liên tiếp.</small>
                 </div>
             </div>
 
@@ -236,6 +240,25 @@
         const csrfHeader = document.querySelector('meta[name="_csrf_header"]')?.getAttribute('content');
 
         let generatedQuestions = [];
+        let isGenerating = false;
+
+        function onNumQuestionsChanged(val) {
+            const count = parseInt(val, 10) || 5;
+            document.getElementById('numQuestionsBadge').innerText = count + ' câu';
+            const hint = document.getElementById('durationEstimateHint');
+            if (hint) {
+                if (count >= 15) {
+                    hint.className = 'form-text small text-warning-emphasis fw-medium mt-1';
+                    hint.innerText = 'Lưu ý: Yêu cầu 15–20 câu có thể mất 40–90 giây trên mô hình Ollama cục bộ. Hệ thống vẫn giữ nguyên số câu bạn đã chọn.';
+                } else if (count >= 10) {
+                    hint.className = 'form-text small text-secondary mt-1';
+                    hint.innerText = 'Dự kiến ~25–45 giây cho 10–14 câu (tùy tốc độ mô hình AI).';
+                } else {
+                    hint.className = 'form-text small text-muted mt-1';
+                    hint.innerText = 'Dự kiến ~10–25 giây cho 1–9 câu với mô hình AI cục bộ.';
+                }
+            }
+        }
 
         const subjectSelect = document.getElementById('subjectSelect');
         const chapterSelect = document.getElementById('chapterSelect');
@@ -278,6 +301,9 @@
 
         generateForm.addEventListener('submit', async function (e) {
             e.preventDefault();
+            if (isGenerating) {
+                return;
+            }
             hideAlert();
             hideSuccess();
 
@@ -293,6 +319,15 @@
                 return;
             }
 
+            const numQ = parseInt(document.getElementById('numQuestions').value, 10) || 5;
+            const etaEl = document.getElementById('loadingEtaText');
+            if (etaEl) {
+                etaEl.textContent = numQ >= 15
+                    ? `Đang trích xuất PDF và sinh ${numQ} câu hỏi. Với số lượng lớn, tác vụ có thể mất 40–90 giây trên mô hình cục bộ...`
+                    : `Đang trích xuất văn bản từ PDF và gọi mô hình AI sinh ${numQ} câu hỏi (dự kiến ~10–25 giây)...`;
+            }
+
+            isGenerating = true;
             btnSubmit.disabled = true;
             btnSubmit.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span> Đang xử lý...';
             initialPlaceholder.classList.add('d-none');
@@ -313,21 +348,22 @@
                     body: formData
                 });
 
-                const result = await response.json();
+                const result = await response.json().catch(() => null);
 
-                if (response.ok && result.success) {
+                if (response.ok && result && result.success) {
                     generatedQuestions = result.data || [];
                     renderQuestions();
                     previewContainer.classList.remove('d-none');
                 } else {
-                    showAlert(result.message || "Đã xảy ra lỗi khi tạo câu hỏi bằng AI!");
+                    showAlert((result && result.message) || "Đã xảy ra lỗi khi tạo câu hỏi bằng AI (HTTP " + response.status + ")!");
                     initialPlaceholder.classList.remove('d-none');
                 }
             } catch (err) {
                 console.error(err);
-                showAlert("Lỗi kết nối tới máy chủ khi gọi API: " + err.message);
+                showAlert("Hết thời gian chờ (Timeout) hoặc mất kết nối tới máy chủ AI. Hãy kiểm tra Ollama/API Key và thử lại với ít trang hoặc ít câu hỏi hơn.");
                 initialPlaceholder.classList.remove('d-none');
             } finally {
+                isGenerating = false;
                 loadingState.classList.add('d-none');
                 btnSubmit.disabled = false;
                 btnSubmit.innerHTML = '<i class="bi bi-file-earmark-arrow-up" aria-hidden="true"></i> <span>Bắt đầu sinh câu hỏi bằng AI</span>';

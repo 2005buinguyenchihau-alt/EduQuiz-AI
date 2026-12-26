@@ -19,6 +19,7 @@ public class ExamTakeResponseDTO {
     private Integer durationMinutes;
     private LocalDateTime startedAt;
     private long remainingSeconds;
+    private int violationCount;
 
     @Builder.Default
     private List<ExamQuestionTakeDTO> questions = new ArrayList<>();
