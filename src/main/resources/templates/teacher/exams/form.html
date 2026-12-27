@@ -93,10 +93,16 @@
                         </div>
 
                         <div class="mb-4">
-                            <div class="form-check form-switch">
+                            <div class="form-check form-switch mb-2">
                                 <input class="form-check-input" type="checkbox" role="switch" id="shuffleQuestions" th:field="*{shuffleQuestions}">
                                 <label class="form-check-label small fw-medium" for="shuffleQuestions">
                                     Tự động xáo trộn thứ tự câu hỏi cho từng sinh viên khi làm bài
+                                </label>
+                            </div>
+                            <div class="form-check form-switch">
+                                <input class="form-check-input" type="checkbox" role="switch" id="shuffleOptions" th:field="*{shuffleOptions}">
+                                <label class="form-check-label small fw-medium" for="shuffleOptions">
+                                    Tự động đảo thứ tự các phương án trả lời (A, B, C, D) cho từng lượt thi (giữ nguyên câu Đúng/Sai)
                                 </label>
                             </div>
                         </div>

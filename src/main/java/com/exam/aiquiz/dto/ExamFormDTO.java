@@ -43,4 +43,7 @@ public class ExamFormDTO {
 
     @Builder.Default
     private boolean shuffleQuestions = true;
+
+    @Builder.Default
+    private boolean shuffleOptions = true;
 }

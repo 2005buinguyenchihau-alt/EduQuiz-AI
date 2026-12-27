@@ -118,6 +118,13 @@
                     <td class="text-center text-muted small" th:text="${exam.attemptCount}">0</td>
                     <td class="text-end pe-3">
                         <div class="d-inline-flex gap-1">
+                            <a th:if="${exam.status.name() == 'PUBLISHED'}"
+                               th:href="@{'/teacher/exams/' + ${exam.id} + '/monitor'}"
+                               class="btn btn-outline-warning btn-icon text-dark"
+                               data-bs-toggle="tooltip"
+                               title="Giám sát phòng thi trực tiếp">
+                                <i class="bi bi-broadcast"></i>
+                            </a>
                             <a th:if="${exam.status.name() == 'PUBLISHED' || exam.status.name() == 'CLOSED'}"
                                th:href="@{'/teacher/exams/' + ${exam.id} + '/results'}"
                                class="btn btn-outline-success btn-icon"

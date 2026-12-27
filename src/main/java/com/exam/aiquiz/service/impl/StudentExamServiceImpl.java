@@ -5,6 +5,7 @@ import com.exam.aiquiz.entity.*;
 import com.exam.aiquiz.enums.AttemptStatus;
 import com.exam.aiquiz.enums.DifficultyLevel;
 import com.exam.aiquiz.enums.ExamStatus;
+import com.exam.aiquiz.enums.OptionLabel;
 import com.exam.aiquiz.enums.QuestionType;
 import com.exam.aiquiz.exception.BusinessRuleException;
 import com.exam.aiquiz.exception.ResourceNotFoundException;
@@ -33,6 +34,8 @@ public class StudentExamServiceImpl implements StudentExamService {
 
     private final ExamRepository examRepository;
     private final ExamQuestionRepository examQuestionRepository;
+    private final ExamVariantRepository examVariantRepository;
+    private final ExamVariantQuestionRepository examVariantQuestionRepository;
     private final ExamAttemptRepository examAttemptRepository;
     private final AttemptAnswerRepository attemptAnswerRepository;
     private final ExamViolationLogRepository examViolationLogRepository;
@@ -130,8 +133,17 @@ public class StudentExamServiceImpl implements StudentExamService {
             return resumeOrRejectExistingAttempt(recheckedAttemptOpt.get(), exam, studentId, examId, now);
         }
 
+        List<ExamVariant> variants = resolveExamVariants(exam);
+        ExamVariant assignedVariant = null;
+        if (!variants.isEmpty()) {
+            long existingAttemptsCount = examAttemptRepository.countByExam_Id(examId);
+            int variantIndex = (int) Math.floorMod(existingAttemptsCount, variants.size());
+            assignedVariant = variants.get(variantIndex);
+        }
+
         ExamAttempt newAttempt = ExamAttempt.builder()
                 .exam(exam)
+                .variant(assignedVariant)
                 .student(student)
                 .startedAt(now)
                 .status(AttemptStatus.IN_PROGRESS)
@@ -233,10 +245,7 @@ public class StudentExamServiceImpl implements StudentExamService {
         Long examId = attempt.getExam().getId();
         Long questionId = request.getQuestionId();
 
-        ExamQuestion eq = examQuestionRepository.findByExam_IdAndQuestion_Id(examId, questionId)
-                .orElseThrow(() -> new BusinessRuleException("Câu hỏi ID " + questionId + " không thuộc đề thi này!"));
-
-        Question question = eq.getQuestion();
+        Question question = resolveQuestionForSaveAnswer(attempt, examId, questionId);
         List<Long> selectedOptionIds = request.getSelectedOptionIds() != null
                 ? request.getSelectedOptionIds()
                 : List.of();
@@ -261,6 +270,12 @@ public class StudentExamServiceImpl implements StudentExamService {
         attemptAnswerRepository.deleteByAttempt_IdAndQuestion_Id(attemptId, questionId);
         attemptAnswerRepository.flush();
 
+        OptionLabel correctOptionLabelSnapshot = question.getOptions().stream()
+                .filter(QuestionOption::isCorrect)
+                .map(QuestionOption::getOptionLabel)
+                .findFirst()
+                .orElse(null);
+
         // Lưu danh sách phương án mới được chọn
         LocalDateTime answeredAt = LocalDateTime.now();
         for (Long optId : selectedOptionIds) {
@@ -274,6 +289,7 @@ public class StudentExamServiceImpl implements StudentExamService {
                     .answeredAt(answeredAt)
                     .questionContentSnapshot(question.getContent())
                     .selectedOptionContentSnapshot(opt.getContent())
+                    .correctOptionLabelSnapshot(correctOptionLabelSnapshot)
                     .build();
             attemptAnswerRepository.save(answer);
         }
@@ -288,6 +304,91 @@ public class StudentExamServiceImpl implements StudentExamService {
                 .savedAt(TIME_FORMATTER.format(answeredAt))
                 .remainingSeconds(remainingSeconds)
                 .message("Đã lưu đáp án tự động thành công!")
+                .build();
+    }
+
+    @Override
+    @Transactional
+    public AttemptStatusResponseDTO getAttemptStatus(Long attemptId, Long studentId) {
+        ExamAttempt attempt = getAttemptAndVerifyOwner(attemptId, studentId);
+        LocalDateTime now = LocalDateTime.now();
+
+        if (attempt.getStatus() == AttemptStatus.IN_PROGRESS) {
+            LocalDateTime deadline = attempt.getStartedAt().plusMinutes(attempt.getExam().getDurationMinutes());
+            if (now.isAfter(deadline.plusSeconds(10))) {
+                attempt.setStatus(AttemptStatus.TIMEOUT);
+                attempt.setSubmittedAt(deadline);
+                gradeAttempt(attempt);
+                examAttemptRepository.save(attempt);
+            } else {
+                long remainingSeconds = Math.max(0, Duration.between(now, deadline).getSeconds());
+                return AttemptStatusResponseDTO.builder()
+                        .active(true)
+                        .status(AttemptStatus.IN_PROGRESS)
+                        .remainingSeconds(remainingSeconds)
+                        .message("Đang trong thời gian làm bài.")
+                        .build();
+            }
+        }
+
+        return AttemptStatusResponseDTO.builder()
+                .active(false)
+                .status(attempt.getStatus())
+                .remainingSeconds(0L)
+                .message("Lượt thi đã kết thúc hoặc đã được giám thị thu bài.")
+                .build();
+    }
+
+    @Override
+    @Transactional
+    public ProctorForceSubmitResultDTO forceFinalizeAttempt(Long examId, Long attemptId, String reason) {
+        ExamAttempt attempt = examAttemptRepository.findByIdForUpdate(attemptId)
+                .or(() -> examAttemptRepository.findById(attemptId))
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy lượt làm bài ID: " + attemptId));
+
+        if (attempt.getExam() == null || !attempt.getExam().getId().equals(examId)) {
+            throw new BusinessRuleException("Lượt làm bài không thuộc đề thi được chọn!");
+        }
+        if (attempt.getStatus() != AttemptStatus.IN_PROGRESS) {
+            throw new BusinessRuleException("Lượt làm bài này đã kết thúc trước đó!");
+        }
+
+        LocalDateTime now = LocalDateTime.now();
+        LocalDateTime deadline = attempt.getStartedAt().plusMinutes(attempt.getExam().getDurationMinutes());
+        gradeAttempt(attempt);
+        attempt.setStatus(AttemptStatus.TIMEOUT);
+        attempt.setSubmittedAt(now.isAfter(deadline) ? deadline : now);
+        examAttemptRepository.save(attempt);
+
+        String auditDetail = (reason != null && !reason.trim().isEmpty())
+                ? reason.trim()
+                : "Giám thị thực hiện thu bài cưỡng bức tại phòng giám sát";
+        if (auditDetail.length() > 500) {
+            auditDetail = auditDetail.substring(0, 500);
+        }
+
+        if (examViolationLogRepository != null) {
+            examViolationLogRepository.save(ExamViolationLog.builder()
+                    .attempt(attempt)
+                    .violationType("TEACHER_FORCE_SUBMIT")
+                    .details(auditDetail)
+                    .occurredAt(now)
+                    .build());
+        }
+
+        String studentName = attempt.getStudent() != null ? attempt.getStudent().getFullName() : ("Sinh viên #" + attemptId);
+        log.warn("Giám sát thi [FORCE SUBMIT]: Exam ID {}, Attempt ID {}, Sinh viên '{}', Điểm={}",
+                examId, attemptId, studentName, attempt.getTotalScore());
+
+        return ProctorForceSubmitResultDTO.builder()
+                .success(true)
+                .attemptId(attemptId)
+                .studentName(studentName)
+                .status(attempt.getStatus())
+                .totalScore(attempt.getTotalScore())
+                .correctCount(attempt.getCorrectCount())
+                .affectedCount(1)
+                .message("Đã thu bài và chấm điểm cho " + studentName + " (" + attempt.getTotalScore() + "/10.0 đ).")
                 .build();
     }
 
@@ -464,7 +565,7 @@ public class StudentExamServiceImpl implements StudentExamService {
     @Override
     public ExamResultResponseDTO buildExamResultResponseDTO(ExamAttempt attempt) {
         Exam exam = attempt.getExam();
-        List<ExamQuestion> examQuestions = examQuestionRepository.findByExam_IdOrderByQuestionOrderAsc(exam.getId());
+        List<ResolvedQuestionItem> resolvedItems = resolveAttemptQuestions(attempt);
 
         long durationSeconds = 0L;
         if (attempt.getSubmittedAt() != null && attempt.getStartedAt() != null) {
@@ -474,8 +575,8 @@ public class StudentExamServiceImpl implements StudentExamService {
         Map<Long, Set<Long>> selectedByQuestion = loadSelectedOptionIdsByQuestion(attempt.getId());
         List<QuestionResultDetailDTO> questionResults = new ArrayList<>();
         int order = 1;
-        for (ExamQuestion eq : examQuestions) {
-            Question q = eq.getQuestion();
+        for (ResolvedQuestionItem item : resolvedItems) {
+            Question q = item.question();
             Set<Long> studentSelectedIds = selectedByQuestion.getOrDefault(q.getId(), Set.of());
 
             boolean isQuestionCorrect = isQuestionAnsweredCorrectly(q, studentSelectedIds);
@@ -495,7 +596,7 @@ public class StudentExamServiceImpl implements StudentExamService {
                     .questionOrder(order++)
                     .content(q.getContent())
                     .questionType(q.getQuestionType())
-                    .points(eq.getPoints())
+                    .points(item.points())
                     .isCorrect(isQuestionCorrect)
                     .explanation(q.getExplanation())
                     .options(optionDTOs)
@@ -519,13 +620,14 @@ public class StudentExamServiceImpl implements StudentExamService {
                 .attemptId(attempt.getId())
                 .examId(exam.getId())
                 .examTitle(exam.getTitle())
+                .variantCode(attempt.getVariant() != null ? attempt.getVariant().getVariantCode() : null)
                 .subjectName(exam.getSubject().getSubjectName())
                 .subjectCode(exam.getSubject().getSubjectCode())
                 .totalScore(attempt.getTotalScore())
                 .passScore(exam.getPassScore())
                 .passed(passed)
                 .correctCount(attempt.getCorrectCount())
-                .totalQuestions(examQuestions.size())
+                .totalQuestions(resolvedItems.size())
                 .startedAt(attempt.getStartedAt())
                 .submittedAt(attempt.getSubmittedAt())
                 .durationSpentSeconds(durationSeconds)
@@ -538,15 +640,25 @@ public class StudentExamServiceImpl implements StudentExamService {
 
     private static final DateTimeFormatter TREND_DATE_FORMATTER = DateTimeFormatter.ofPattern("dd/MM HH:mm");
 
+    private record ResolvedQuestionItem(Question question, Integer questionOrder, Double points) {}
+
     private record CompletedAttemptContext(
             List<ExamAttempt> completedAttempts,
-            Map<Long, List<ExamQuestion>> examQuestionsByExam,
+            Map<Long, List<Question>> questionsByExamId,
+            Map<Long, List<Question>> questionsByVariantId,
             Map<Long, Map<Long, Set<Long>>> selectedOptionsByAttemptAndQuestion
-    ) {}
+    ) {
+        List<Question> resolveQuestionsForAttempt(ExamAttempt att) {
+            if (att.getVariant() != null && att.getVariant().getId() != null) {
+                return questionsByVariantId.getOrDefault(att.getVariant().getId(), List.of());
+            }
+            return questionsByExamId.getOrDefault(att.getExam().getId(), List.of());
+        }
+    }
 
     private CompletedAttemptContext loadCompletedAttemptContext(Long studentId, Long subjectId) {
         if (studentId == null) {
-            return new CompletedAttemptContext(List.of(), Map.of(), Map.of());
+            return new CompletedAttemptContext(List.of(), Map.of(), Map.of(), Map.of());
         }
 
         List<ExamAttempt> completedAttempts = examAttemptRepository.findByStudent_IdOrderByStartedAtDesc(studentId).stream()
@@ -555,16 +667,36 @@ public class StudentExamServiceImpl implements StudentExamService {
                 .toList();
 
         if (completedAttempts.isEmpty()) {
-            return new CompletedAttemptContext(List.of(), Map.of(), Map.of());
+            return new CompletedAttemptContext(List.of(), Map.of(), Map.of(), Map.of());
         }
 
         List<Long> attemptIds = completedAttempts.stream().map(ExamAttempt::getId).toList();
-        Set<Long> examIds = completedAttempts.stream().map(att -> att.getExam().getId()).collect(Collectors.toSet());
+        Set<Long> examIdsWithoutVariant = completedAttempts.stream()
+                .filter(att -> att.getVariant() == null || att.getVariant().getId() == null)
+                .map(att -> att.getExam().getId())
+                .collect(Collectors.toSet());
+        Set<Long> variantIds = completedAttempts.stream()
+                .filter(att -> att.getVariant() != null && att.getVariant().getId() != null)
+                .map(att -> att.getVariant().getId())
+                .collect(Collectors.toSet());
 
-        Map<Long, List<ExamQuestion>> examQuestionsByExam = examQuestionRepository
-                .findByExam_IdInOrderByQuestionOrderAsc(examIds)
-                .stream()
-                .collect(Collectors.groupingBy(eq -> eq.getExam().getId()));
+        Map<Long, List<Question>> questionsByExamId = new HashMap<>();
+        if (!examIdsWithoutVariant.isEmpty()) {
+            for (ExamQuestion eq : examQuestionRepository.findByExam_IdInOrderByQuestionOrderAsc(examIdsWithoutVariant)) {
+                if (eq.getExam() != null && eq.getQuestion() != null) {
+                    questionsByExamId.computeIfAbsent(eq.getExam().getId(), k -> new ArrayList<>()).add(eq.getQuestion());
+                }
+            }
+        }
+
+        Map<Long, List<Question>> questionsByVariantId = new HashMap<>();
+        if (!variantIds.isEmpty() && examVariantQuestionRepository != null) {
+            for (ExamVariantQuestion evq : examVariantQuestionRepository.findByVariant_IdInOrderByQuestionOrderAsc(variantIds)) {
+                if (evq.getVariant() != null && evq.getQuestion() != null) {
+                    questionsByVariantId.computeIfAbsent(evq.getVariant().getId(), k -> new ArrayList<>()).add(evq.getQuestion());
+                }
+            }
+        }
 
         Map<Long, Map<Long, Set<Long>>> selectedOptionsByAttemptAndQuestion = new HashMap<>();
         for (AttemptAnswer ans : attemptAnswerRepository.findByAttempt_IdIn(attemptIds)) {
@@ -577,7 +709,7 @@ public class StudentExamServiceImpl implements StudentExamService {
                     .add(ans.getSelectedOption().getId());
         }
 
-        return new CompletedAttemptContext(completedAttempts, examQuestionsByExam, selectedOptionsByAttemptAndQuestion);
+        return new CompletedAttemptContext(completedAttempts, questionsByExamId, questionsByVariantId, selectedOptionsByAttemptAndQuestion);
     }
 
     @Override
@@ -592,11 +724,10 @@ public class StudentExamServiceImpl implements StudentExamService {
 
         for (ExamAttempt att : ctx.completedAttempts()) {
             Exam exam = att.getExam();
-            List<ExamQuestion> eqList = ctx.examQuestionsByExam().getOrDefault(exam.getId(), List.of());
+            List<Question> attemptQuestions = ctx.resolveQuestionsForAttempt(att);
             Map<Long, Set<Long>> attemptSelections = ctx.selectedOptionsByAttemptAndQuestion().getOrDefault(att.getId(), Map.of());
 
-            for (ExamQuestion eq : eqList) {
-                Question q = eq.getQuestion();
+            for (Question q : attemptQuestions) {
                 if (difficulty != null && q.getDifficultyLevel() != difficulty) {
                     continue;
                 }
@@ -715,11 +846,10 @@ public class StudentExamServiceImpl implements StudentExamService {
         int totalCorrectAnswers = 0;
 
         for (ExamAttempt att : attemptsDesc) {
-            List<ExamQuestion> eqList = ctx.examQuestionsByExam().getOrDefault(att.getExam().getId(), List.of());
+            List<Question> attemptQuestions = ctx.resolveQuestionsForAttempt(att);
             Map<Long, Set<Long>> attemptSelections = ctx.selectedOptionsByAttemptAndQuestion().getOrDefault(att.getId(), Map.of());
 
-            for (ExamQuestion eq : eqList) {
-                Question q = eq.getQuestion();
+            for (Question q : attemptQuestions) {
                 Set<Long> selectedIds = attemptSelections.getOrDefault(q.getId(), Set.of());
                 boolean correct = isQuestionAnsweredCorrectly(q, selectedIds);
 
@@ -814,16 +944,15 @@ public class StudentExamServiceImpl implements StudentExamService {
     }
 
     private void gradeAttempt(ExamAttempt attempt) {
-        Exam exam = attempt.getExam();
-        List<ExamQuestion> examQuestions = examQuestionRepository.findByExam_IdOrderByQuestionOrderAsc(exam.getId());
+        List<ResolvedQuestionItem> resolvedItems = resolveAttemptQuestions(attempt);
         Map<Long, Set<Long>> selectedByQuestion = loadSelectedOptionIdsByQuestion(attempt.getId());
 
         BigDecimal totalScore = BigDecimal.ZERO;
         int correctCount = 0;
 
-        for (ExamQuestion eq : examQuestions) {
-            Question q = eq.getQuestion();
-            BigDecimal questionPoints = BigDecimal.valueOf(eq.getPoints());
+        for (ResolvedQuestionItem item : resolvedItems) {
+            Question q = item.question();
+            BigDecimal questionPoints = BigDecimal.valueOf(item.points());
             Set<Long> studentSelectedOptionIds = selectedByQuestion.getOrDefault(q.getId(), Set.of());
 
             if (isQuestionAnsweredCorrectly(q, studentSelectedOptionIds)) {
@@ -835,6 +964,60 @@ public class StudentExamServiceImpl implements StudentExamService {
         double finalScore = Math.min(10.0, totalScore.setScale(2, RoundingMode.HALF_UP).doubleValue());
         attempt.setTotalScore(finalScore);
         attempt.setCorrectCount(correctCount);
+    }
+
+    private List<ExamVariant> resolveExamVariants(Exam exam) {
+        if (examVariantRepository != null && exam.getId() != null) {
+            List<ExamVariant> dbVariants = examVariantRepository.findByExam_IdOrderByVariantCodeAsc(exam.getId());
+            if (dbVariants != null && !dbVariants.isEmpty()) {
+                return dbVariants;
+            }
+        }
+        if (exam.getVariants() != null && !exam.getVariants().isEmpty()) {
+            return exam.getVariants();
+        }
+        return List.of();
+    }
+
+    private List<ResolvedQuestionItem> resolveAttemptQuestions(ExamAttempt attempt) {
+        if (attempt.getVariant() != null) {
+            Long variantId = attempt.getVariant().getId();
+            List<ExamVariantQuestion> evqList = (examVariantQuestionRepository != null && variantId != null)
+                    ? examVariantQuestionRepository.findByVariant_IdOrderByQuestionOrderAsc(variantId)
+                    : (attempt.getVariant().getVariantQuestions() != null
+                            ? attempt.getVariant().getVariantQuestions()
+                            : List.of());
+            return evqList.stream()
+                    .map(evq -> new ResolvedQuestionItem(evq.getQuestion(), evq.getQuestionOrder(), evq.getPoints()))
+                    .toList();
+        }
+        Long examId = attempt.getExam().getId();
+        List<ExamQuestion> eqList = examQuestionRepository.findByExam_IdOrderByQuestionOrderAsc(examId);
+        return eqList.stream()
+                .map(eq -> new ResolvedQuestionItem(eq.getQuestion(), eq.getQuestionOrder(), eq.getPoints()))
+                .toList();
+    }
+
+    private Question resolveQuestionForSaveAnswer(ExamAttempt attempt, Long examId, Long questionId) {
+        if (attempt.getVariant() != null) {
+            Long variantId = attempt.getVariant().getId();
+            if (examVariantQuestionRepository != null && variantId != null) {
+                return examVariantQuestionRepository.findByVariant_IdAndQuestion_Id(variantId, questionId)
+                        .map(ExamVariantQuestion::getQuestion)
+                        .orElseThrow(() -> new BusinessRuleException("Câu hỏi ID " + questionId + " không thuộc mã đề thi của bạn!"));
+            }
+            List<ExamVariantQuestion> vQuestions = attempt.getVariant().getVariantQuestions() != null
+                    ? attempt.getVariant().getVariantQuestions()
+                    : List.of();
+            return vQuestions.stream()
+                    .filter(evq -> evq.getQuestion() != null && questionId.equals(evq.getQuestion().getId()))
+                    .map(ExamVariantQuestion::getQuestion)
+                    .findFirst()
+                    .orElseThrow(() -> new BusinessRuleException("Câu hỏi ID " + questionId + " không thuộc mã đề thi của bạn!"));
+        }
+        ExamQuestion eq = examQuestionRepository.findByExam_IdAndQuestion_Id(examId, questionId)
+                .orElseThrow(() -> new BusinessRuleException("Câu hỏi ID " + questionId + " không thuộc đề thi này!"));
+        return eq.getQuestion();
     }
 
     private Map<Long, Set<Long>> loadSelectedOptionIdsByQuestion(Long attemptId) {
@@ -899,26 +1082,44 @@ public class StudentExamServiceImpl implements StudentExamService {
 
     private ExamTakeResponseDTO buildExamTakeResponseDTO(ExamAttempt attempt) {
         Exam exam = attempt.getExam();
-        List<ExamQuestion> examQuestions = examQuestionRepository.findByExam_IdOrderByQuestionOrderAsc(exam.getId());
+        List<ResolvedQuestionItem> resolvedItems = resolveAttemptQuestions(attempt);
         Map<Long, Set<Long>> selectedByQuestion = loadSelectedOptionIdsByQuestion(attempt.getId());
 
-        List<ExamQuestion> orderedList = new ArrayList<>(examQuestions);
+        long attemptSeed = attempt.getId() != null ? attempt.getId() : 0L;
+        List<ResolvedQuestionItem> orderedList = new ArrayList<>(resolvedItems);
         // Xáo trộn thứ tự câu hỏi ổn định theo attemptId để F5 không bị đổi thứ tự
         if (exam.isShuffleQuestions()) {
-            Collections.shuffle(orderedList, new Random(attempt.getId() * 31L + 17L));
+            Collections.shuffle(orderedList, new Random(attemptSeed * 31L + 17L));
         }
 
+        OptionLabel[] optionLabels = OptionLabel.values();
         List<ExamQuestionTakeDTO> questionTakeDTOs = new ArrayList<>();
         int displayOrder = 1;
-        for (ExamQuestion eq : orderedList) {
-            Question q = eq.getQuestion();
-            List<ExamOptionTakeDTO> options = q.getOptions().stream()
-                    .map(opt -> ExamOptionTakeDTO.builder()
-                            .optionId(opt.getId())
-                            .optionLabel(opt.getOptionLabel())
-                            .optionContent(opt.getContent())
-                            .build()) // Tuyệt đối KHÔNG truyền isCorrect xuống client!
-                    .toList();
+        for (ResolvedQuestionItem item : orderedList) {
+            Question q = item.question();
+            List<QuestionOption> rawOptions = new ArrayList<>(q.getOptions() != null ? q.getOptions() : List.of());
+
+            // Xáo trộn đáp án ổn định theo (attemptId, questionId), giữ nguyên câu TRUE_FALSE
+            boolean shouldShuffleOptions = exam.isShuffleOptions()
+                    && q.getQuestionType() != QuestionType.TRUE_FALSE
+                    && rawOptions.size() > 1;
+            if (shouldShuffleOptions) {
+                long qSeed = q.getId() != null ? q.getId() : 0L;
+                Collections.shuffle(rawOptions, new Random(attemptSeed * 1009L + qSeed * 53L));
+            }
+
+            List<ExamOptionTakeDTO> options = new ArrayList<>(rawOptions.size());
+            for (int idx = 0; idx < rawOptions.size(); idx++) {
+                QuestionOption opt = rawOptions.get(idx);
+                OptionLabel displayLabel = (shouldShuffleOptions && idx < optionLabels.length)
+                        ? optionLabels[idx]
+                        : opt.getOptionLabel();
+                options.add(ExamOptionTakeDTO.builder()
+                        .optionId(opt.getId())
+                        .optionLabel(displayLabel)
+                        .optionContent(opt.getContent())
+                        .build()); // Tuyệt đối KHÔNG truyền isCorrect xuống client!
+            }
 
             List<Long> selectedOptionIds = new ArrayList<>(selectedByQuestion.getOrDefault(q.getId(), Set.of()));
 
@@ -927,7 +1128,7 @@ public class StudentExamServiceImpl implements StudentExamService {
                     .questionOrder(displayOrder++)
                     .content(q.getContent())
                     .questionType(q.getQuestionType())
-                    .points(eq.getPoints())
+                    .points(item.points())
                     .options(options)
                     .selectedOptionIds(selectedOptionIds)
                     .build()); // Tuyệt đối KHÔNG truyền explanation xuống client!
@@ -942,6 +1143,7 @@ public class StudentExamServiceImpl implements StudentExamService {
                 .attemptId(attempt.getId())
                 .examId(exam.getId())
                 .examTitle(exam.getTitle())
+                .variantCode(attempt.getVariant() != null ? attempt.getVariant().getVariantCode() : null)
                 .subjectName(exam.getSubject().getSubjectName())
                 .durationMinutes(exam.getDurationMinutes())
                 .startedAt(attempt.getStartedAt())

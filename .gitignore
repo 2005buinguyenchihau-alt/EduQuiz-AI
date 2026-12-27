@@ -63,3 +63,10 @@ application-secret.properties
 
 # Draft & archived personal documents
 docs/archive/
+
+# Large rendered/raw demo videos (hosted separately on Google Drive)
+docs/demo-video/
+
+# Python cache
+**/__pycache__/
+*.pyc

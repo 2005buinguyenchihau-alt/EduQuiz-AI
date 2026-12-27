@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="vi" xmlns:th="http://www.thymeleaf.org"
-      th:replace="~{fragments/layout :: shell('Chi tiết câu hỏi #' + ${question.id}, 'teacher-questions', 'Chi tiết câu hỏi', ~{::#pageContent}, ~{::#pageHead}, null)}">
+      th:replace="~{fragments/layout :: shell('Chi tiết câu hỏi #' + ${question.id}, 'teacher-questions', 'Chi tiết câu hỏi', ~{::#pageContent}, ~{::#pageHead}, ~{::#pageScripts})}">
 <head>
     <th:block id="pageHead">
         <style>
@@ -50,45 +50,73 @@
                         <span th:if="${question.difficultyLevel.name() == 'HARD'}" class="badge bg-danger-subtle text-danger border border-danger-subtle">Khó</span>
 
                         <span th:if="${question.aiGenerated}" class="badge bg-info-subtle text-info border border-info-subtle">AI</span>
+                        <span th:if="${question.shared}" class="badge bg-primary-subtle text-primary border border-primary-subtle">
+                            <i class="bi bi-share me-1"></i>Chia sẻ dùng chung
+                        </span>
 
                         <span th:if="${question.active}" class="badge bg-success-subtle text-success border border-success-subtle">Hoạt động</span>
                         <span th:if="${!question.active}" class="badge bg-secondary-subtle text-secondary border">Ngừng hoạt động</span>
                     </div>
 
-                    <div class="d-flex gap-2">
-                        <a th:href="@{/teacher/questions}" class="btn btn-outline-secondary btn-sm">
+                    <div class="d-flex flex-wrap gap-2">
+                        <a th:href="@{/teacher/questions(bankScope=${!question.owner ? 'SHARED' : 'MINE'})}" class="btn btn-outline-secondary btn-sm">
                             <i class="bi bi-arrow-left me-1"></i> Danh sách
                         </a>
 
-                        <form th:action="@{/teacher/questions/{id}/clone(id=${question.id})}" method="post" class="d-inline m-0">
-                            <button type="submit" class="btn btn-outline-secondary btn-sm"
-                                    data-bs-toggle="tooltip" title="Tạo bản sao để chỉnh sửa độc lập">
-                                <i class="bi bi-copy me-1"></i> Nhân bản
+                        <th:block th:if="${question.owner}">
+                            <form th:action="@{/teacher/questions/{id}/toggle-share(id=${question.id}, redirectTo='detail')}" method="post" class="d-inline m-0">
+                                <button type="submit" class="btn btn-sm"
+                                        th:classappend="${question.shared} ? 'btn-outline-primary' : 'btn-outline-secondary'">
+                                    <i th:class="${question.shared ? 'bi bi-share-fill me-1' : 'bi bi-share me-1'}"></i>
+                                    <span th:text="${question.shared ? 'Đang chia sẻ' : 'Chia sẻ dùng chung'}">Chia sẻ</span>
+                                </button>
+                            </form>
+
+                            <form th:action="@{/teacher/questions/{id}/clone(id=${question.id})}" method="post" class="d-inline m-0">
+                                <button type="submit" class="btn btn-outline-secondary btn-sm"
+                                        data-bs-toggle="tooltip" title="Tạo bản sao để chỉnh sửa độc lập">
+                                    <i class="bi bi-copy me-1"></i> Nhân bản
+                                </button>
+                            </form>
+
+                            <a th:if="${question.canEdit}"
+                               th:href="@{/teacher/questions/{id}/edit(id=${question.id})}"
+                               class="btn btn-primary btn-sm">
+                                <i class="bi bi-pencil me-1"></i> Chỉnh sửa
+                            </a>
+                            <button th:if="${!question.canEdit}"
+                                    type="button" class="btn btn-outline-secondary btn-sm" disabled
+                                    data-bs-toggle="tooltip"
+                                    title="Không thể sửa vì đang nằm trong đề thi đã công bố hoặc đã có sinh viên làm bài">
+                                <i class="bi bi-lock me-1"></i> Đã khóa
                             </button>
-                        </form>
 
-                        <a th:if="${question.canEdit}"
-                           th:href="@{/teacher/questions/{id}/edit(id=${question.id})}"
-                           class="btn btn-primary btn-sm">
-                            <i class="bi bi-pencil me-1"></i> Chỉnh sửa
-                        </a>
-                        <button th:if="${!question.canEdit}"
-                                type="button" class="btn btn-outline-secondary btn-sm" disabled
-                                data-bs-toggle="tooltip"
-                                title="Không thể sửa vì đang nằm trong đề thi đã công bố hoặc đã có sinh viên làm bài">
-                            <i class="bi bi-lock me-1"></i> Đã khóa
-                        </button>
+                            <button th:if="${question.canDelete}"
+                                    type="button" class="btn btn-outline-danger btn-sm"
+                                    data-bs-toggle="modal" data-bs-target="#deleteDetailModal">
+                                <i class="bi bi-trash me-1"></i> Xóa
+                            </button>
+                        </th:block>
 
-                        <button th:if="${question.canDelete}"
-                                type="button" class="btn btn-outline-danger btn-sm"
-                                data-bs-toggle="modal" data-bs-target="#deleteDetailModal">
-                            <i class="bi bi-trash me-1"></i> Xóa
+                        <button th:if="${!question.owner && question.canClone}"
+                                type="button" class="btn btn-primary btn-sm"
+                                data-bs-toggle="modal" data-bs-target="#cloneDetailModal">
+                            <i class="bi bi-copy me-1"></i> Nhân bản về môn học của tôi
                         </button>
                     </div>
                 </div>
 
                 <div class="card-body p-4">
-                    <div th:if="${!question.canEdit}" class="alert alert-warning d-flex align-items-center mb-4" role="alert">
+                    <div th:if="${!question.owner}" class="alert alert-info d-flex align-items-center mb-4" role="alert">
+                        <i class="bi bi-share fs-4 me-3"></i>
+                        <div class="small">
+                            <strong class="d-block text-dark">Câu hỏi từ kho dùng chung</strong>
+                            Câu hỏi này do giảng viên <strong th:text="${question.creatorName}">Giảng viên</strong> chia sẻ.
+                            Bạn có thể xem chi tiết và bấm <strong>"Nhân bản về môn học của tôi"</strong> để đưa vào ngân hàng câu hỏi riêng của bạn.
+                        </div>
+                    </div>
+
+                    <div th:if="${question.owner && !question.canEdit}" class="alert alert-warning d-flex align-items-center mb-4" role="alert">
                         <i class="bi bi-shield-lock fs-4 me-3"></i>
                         <div class="small">
                             <strong class="d-block text-dark">Câu hỏi này đang được bảo vệ tính toàn vẹn học thuật</strong>
@@ -159,8 +187,57 @@
         </div>
     </div>
 
+    <!-- Clone To My Bank Modal -->
+    <div class="modal fade" id="cloneDetailModal" tabindex="-1" aria-hidden="true" th:if="${!question.owner && question.canClone}">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content border-0 shadow">
+                <form th:action="@{/teacher/questions/{id}/clone-to-bank(id=${question.id})}" method="post" class="m-0">
+                    <div class="modal-header border-bottom">
+                        <h6 class="modal-title fw-bold text-primary">
+                            <i class="bi bi-copy me-2"></i>Nhân bản về môn học của tôi
+                        </h6>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                    </div>
+                    <div class="modal-body py-3">
+                        <div th:if="${#lists.isEmpty(subjects)}" class="alert alert-warning small mb-0">
+                            Bạn chưa có môn học nào. Vui lòng tạo môn học và chương mục trước khi nhân bản câu hỏi.
+                        </div>
+                        <div th:if="${!#lists.isEmpty(subjects)}">
+                            <div class="mb-3">
+                                <label for="detailCloneSubject" class="form-label small fw-semibold">
+                                    Môn học đích <span class="text-danger">*</span>
+                                </label>
+                                <select class="form-select form-select-sm" name="targetSubjectId" id="detailCloneSubject" required>
+                                    <option value="">-- Chọn môn học của bạn --</option>
+                                    <option th:each="sub : ${subjects}"
+                                            th:value="${sub.id}"
+                                            th:text="${sub.subjectCode + ' - ' + sub.subjectName}">
+                                    </option>
+                                </select>
+                            </div>
+                            <div class="mb-1">
+                                <label for="detailCloneChapter" class="form-label small fw-semibold">
+                                    Chương mục đích <span class="text-danger">*</span>
+                                </label>
+                                <select class="form-select form-select-sm" name="targetChapterId" id="detailCloneChapter" required>
+                                    <option value="">-- Chọn môn học trước --</option>
+                                </select>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="modal-footer border-top bg-light">
+                        <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Hủy bỏ</button>
+                        <button type="submit" class="btn btn-primary btn-sm" th:if="${!#lists.isEmpty(subjects)}">
+                            <i class="bi bi-check2 me-1"></i> Xác nhận nhân bản
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
     <!-- Delete Detail Modal -->
-    <div class="modal fade" id="deleteDetailModal" tabindex="-1" aria-hidden="true" th:if="${question.canDelete}">
+    <div class="modal fade" id="deleteDetailModal" tabindex="-1" aria-hidden="true" th:if="${question.owner && question.canDelete}">
         <div class="modal-dialog modal-dialog-centered">
             <div class="modal-content border-0 shadow">
                 <div class="modal-header border-bottom">
@@ -187,5 +264,41 @@
         </div>
     </div>
 </div>
+
+<th:block id="pageScripts">
+    <script>
+        const detailCloneSubject = document.getElementById('detailCloneSubject');
+        const detailCloneChapter = document.getElementById('detailCloneChapter');
+        if (detailCloneSubject && detailCloneChapter) {
+            detailCloneSubject.addEventListener('change', function () {
+                const subjectId = this.value;
+                detailCloneChapter.innerHTML = '<option value="">-- Đang tải chương... --</option>';
+                if (!subjectId) {
+                    detailCloneChapter.innerHTML = '<option value="">-- Chọn môn học trước --</option>';
+                    return;
+                }
+                fetch(`/teacher/api/chapters?subjectId=${subjectId}`)
+                    .then(res => res.json())
+                    .then(data => {
+                        detailCloneChapter.innerHTML = '<option value="">-- Chọn chương mục đích --</option>';
+                        if (!data || data.length === 0) {
+                            detailCloneChapter.innerHTML = '<option value="">-- Môn học chưa có chương nào --</option>';
+                        } else {
+                            data.forEach(ch => {
+                                const opt = document.createElement('option');
+                                opt.value = ch.id;
+                                opt.textContent = `Chương ${ch.chapterNumber}: ${ch.chapterTitle}`;
+                                detailCloneChapter.appendChild(opt);
+                            });
+                        }
+                    })
+                    .catch(err => {
+                        console.error('Lỗi tải chương:', err);
+                        detailCloneChapter.innerHTML = '<option value="">-- Lỗi tải chương --</option>';
+                    });
+            });
+        }
+    </script>
+</th:block>
 </body>
 </html>

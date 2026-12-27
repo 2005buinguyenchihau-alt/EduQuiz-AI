@@ -15,6 +15,7 @@ public class ExamTakeResponseDTO {
     private Long attemptId;
     private Long examId;
     private String examTitle;
+    private String variantCode;
     private String subjectName;
     private Integer durationMinutes;
     private LocalDateTime startedAt;

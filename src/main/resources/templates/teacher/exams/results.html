@@ -36,6 +36,9 @@
             </p>
         </div>
         <div class="d-flex gap-2">
+            <a th:href="@{'/teacher/exams/' + ${stats.examId} + '/monitor'}" class="btn btn-outline-ink btn-sm fw-medium">
+                <i class="bi bi-broadcast me-1"></i> Giám sát phòng thi
+            </a>
             <a th:href="@{'/teacher/exams/' + ${stats.examId} + '/results/export'}" class="btn btn-vermilion btn-sm fw-medium">
                 <i class="bi bi-file-earmark-spreadsheet me-1"></i> Xuất báo cáo CSV
             </a>
@@ -108,16 +111,26 @@
     <div class="card overflow-hidden">
         <div class="card-header card-header-oep d-flex flex-wrap justify-content-between align-items-center gap-2">
             <h6 class="fw-bold mb-0"><i class="bi bi-table me-2"></i>Bảng điểm chi tiết từng sinh viên</h6>
-            <form th:action="@{'/teacher/exams/' + ${stats.examId} + '/results'}" method="get" class="d-flex gap-2">
-                <input type="text" name="searchStudent" class="form-control form-control-sm"
+            <form th:action="@{'/teacher/exams/' + ${stats.examId} + '/results'}" method="get" class="d-flex flex-wrap align-items-center gap-2">
+                <div class="form-check form-switch mb-0 me-1">
+                    <input class="form-check-input" type="checkbox" role="switch"
+                           id="onlyViolationsToggle" name="onlyViolations" value="true"
+                           th:checked="${onlyViolations == true}"
+                           onchange="this.form.submit()">
+                    <label class="form-check-label small fw-medium" for="onlyViolationsToggle"
+                           title="Lọc các lượt thi có violationCount > 0">
+                        Chỉ hiện thí sinh có cảnh báo rời màn hình (violationCount &gt; 0)
+                    </label>
+                </div>
+                <input type="text" name="searchStudent" class="form-control form-control-sm" style="width: 220px;"
                        placeholder="Tìm tên, username, email..." th:value="${searchStudent}">
                 <button type="submit" class="btn btn-outline-ink btn-sm px-3 fw-semibold" data-bs-toggle="tooltip" title="Tìm kiếm sinh viên">
                     <i class="bi bi-search"></i>
                 </button>
-                <a th:if="${searchStudent != null && !#strings.isEmpty(searchStudent)}"
+                <a th:if="${(searchStudent != null && !#strings.isEmpty(searchStudent)) || (onlyViolations == true)}"
                    th:href="@{'/teacher/exams/' + ${stats.examId} + '/results'}"
                    class="btn btn-outline-secondary btn-sm btn-icon"
-                   data-bs-toggle="tooltip" title="Xóa tìm kiếm">
+                   data-bs-toggle="tooltip" title="Xóa bộ lọc">
                     <i class="bi bi-x-lg"></i>
                 </a>
             </form>
@@ -130,6 +143,7 @@
                     <th class="ps-3" style="width: 50px;">STT</th>
                     <th>Sinh viên</th>
                     <th>Tài khoản / Email</th>
+                    <th>Mã đề</th>
                     <th>Bắt đầu</th>
                     <th>Nộp bài</th>
                     <th>Thời lượng</th>
@@ -142,10 +156,10 @@
                 </thead>
                 <tbody>
                 <tr th:if="${#lists.isEmpty(stats.attempts)}">
-                    <td colspan="11" class="text-center py-5 text-muted">
+                    <td colspan="12" class="text-center py-5 text-muted">
                         <i class="bi bi-inbox fs-1 d-block mb-2"></i>
                         <div class="fw-semibold text-dark">Chưa có lượt nộp bài nào</div>
-                        <small>Chưa có sinh viên hoàn thành bài thi này hoặc không khớp từ khóa tìm kiếm.</small>
+                        <small>Chưa có sinh viên hoàn thành bài thi này hoặc không khớp bộ lọc tìm kiếm.</small>
                     </td>
                 </tr>
 
@@ -155,6 +169,13 @@
                     <td>
                         <div class="small fw-medium text-secondary" th:text="${att.studentUsername}">student01</div>
                         <small class="text-muted" th:text="${att.studentEmail}">student01@gmail.com</small>
+                    </td>
+                    <td>
+                        <span th:if="${att.variantCode != null}"
+                              class="badge font-mono-num"
+                              style="background: #EEF2FA; color: #1E3A8A; border: 1px solid #B6C6E6;"
+                              th:text="'Mã đề ' + ${att.variantCode}">Mã đề 101</span>
+                        <span th:unless="${att.variantCode != null}" class="text-muted small">&mdash;</span>
                     </td>
                     <td><small class="text-muted" th:text="${#temporals.format(att.startedAt, 'dd/MM/yyyy HH:mm:ss')}">23/11/2026</small></td>
                     <td>
@@ -198,6 +219,147 @@
         </div>
     </div>
 
+    <!-- Chapter & Difficulty Competency Analytics -->
+    <div th:if="${stats.totalAttempts > 0 && (!#lists.isEmpty(stats.chapterErrorStats) || !#lists.isEmpty(stats.difficultyErrorStats))}" class="mt-4">
+        <div class="row g-4 mb-4">
+            <div class="col-lg-7">
+                <div class="card h-100 overflow-hidden">
+                    <div class="card-header card-header-oep d-flex justify-content-between align-items-center">
+                        <h6 class="fw-bold mb-0"><i class="bi bi-journals me-2"></i>Tỷ lệ đúng / sai theo Chương</h6>
+                        <small>Xếp từ chương yếu nhất</small>
+                    </div>
+                    <div class="card-body p-4">
+                        <div th:if="${#lists.isEmpty(stats.chapterErrorStats)}" class="text-muted small text-center py-5">
+                            Chưa có dữ liệu phân bổ theo chương.
+                        </div>
+                        <div th:unless="${#lists.isEmpty(stats.chapterErrorStats)}" class="chart-container">
+                            <canvas id="chapterErrorChart"></canvas>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-lg-5">
+                <div class="card h-100 overflow-hidden">
+                    <div class="card-header card-header-oep d-flex justify-content-between align-items-center">
+                        <h6 class="fw-bold mb-0"><i class="bi bi-layers me-2"></i>Tỷ lệ đúng / sai theo Độ khó</h6>
+                        <small>Dễ / Trung bình / Khó</small>
+                    </div>
+                    <div class="card-body p-4">
+                        <div th:if="${#lists.isEmpty(stats.difficultyErrorStats)}" class="text-muted small text-center py-5">
+                            Chưa có dữ liệu theo độ khó.
+                        </div>
+                        <div th:unless="${#lists.isEmpty(stats.difficultyErrorStats)}" class="chart-container">
+                            <canvas id="difficultyErrorChart"></canvas>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="row g-4">
+            <div class="col-lg-7" th:if="${!#lists.isEmpty(stats.chapterErrorStats)}">
+                <div class="card h-100 overflow-hidden">
+                    <div class="card-header card-header-oep d-flex justify-content-between align-items-center">
+                        <h6 class="fw-bold mb-0"><i class="bi bi-list-ol me-2"></i>Thống kê năng lực theo từng Chương</h6>
+                        <small>Ưu tiên ôn tập chương sai cao</small>
+                    </div>
+                    <div class="table-responsive">
+                        <table class="table table-hover align-middle mb-0">
+                            <thead>
+                            <tr>
+                                <th class="ps-3">Chương</th>
+                                <th class="text-center">Đúng / Sai</th>
+                                <th class="text-center">Tỷ lệ đúng</th>
+                                <th style="width: 170px;" class="pe-3">Tỷ lệ sai</th>
+                            </tr>
+                            </thead>
+                            <tbody>
+                            <tr th:each="chStat : ${stats.chapterErrorStats}">
+                                <td class="ps-3">
+                                    <span class="badge bg-light text-dark border font-mono-num me-1"
+                                          th:text="${chStat.chapterNumber != null ? 'Ch. ' + chStat.chapterNumber : 'Ch. ?'}">Ch. 1</span>
+                                    <span class="small fw-medium text-dark" th:text="${chStat.chapterTitle}">Tên chương</span>
+                                </td>
+                                <td class="text-center small font-mono-num">
+                                    <span class="text-success fw-semibold" th:text="${chStat.correctCount}">0</span> /
+                                    <span class="text-danger fw-semibold" th:text="${chStat.wrongCount}">0</span>
+                                    <small class="text-muted" th:text="'(' + ${chStat.totalResponses} + ')'">(0)</small>
+                                </td>
+                                <td class="text-center">
+                                    <span class="small fw-semibold font-mono-num text-success" th:text="${chStat.correctRate + '%'}">0%</span>
+                                </td>
+                                <td class="pe-3">
+                                    <div class="d-flex align-items-center gap-2">
+                                        <div class="progress flex-grow-1" style="height: 8px;">
+                                            <div class="progress-bar"
+                                                 role="progressbar"
+                                                 th:classappend="${chStat.wrongRate >= 50} ? 'bg-danger' : (${chStat.wrongRate >= 25} ? 'bg-warning' : 'bg-success')"
+                                                 th:style="'width: ' + ${chStat.wrongRate} + '%'"></div>
+                                        </div>
+                                        <span class="small fw-semibold font-mono-num"
+                                              th:classappend="${chStat.wrongRate >= 50} ? 'text-danger' : (${chStat.wrongRate >= 25} ? 'text-warning-emphasis' : 'text-success')"
+                                              th:text="${chStat.wrongRate + '%'}">0%</span>
+                                    </div>
+                                </td>
+                            </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-lg-5" th:if="${!#lists.isEmpty(stats.difficultyErrorStats)}">
+                <div class="card h-100 overflow-hidden">
+                    <div class="card-header card-header-oep d-flex justify-content-between align-items-center">
+                        <h6 class="fw-bold mb-0"><i class="bi bi-speedometer2 me-2"></i>Tổng hợp theo Độ khó</h6>
+                        <small>Mức độ câu hỏi</small>
+                    </div>
+                    <div class="table-responsive">
+                        <table class="table table-hover align-middle mb-0">
+                            <thead>
+                            <tr>
+                                <th class="ps-3">Độ khó</th>
+                                <th class="text-center">Đúng / Sai</th>
+                                <th class="text-center">Tỷ lệ đúng</th>
+                                <th class="text-end pe-3">Tỷ lệ sai</th>
+                            </tr>
+                            </thead>
+                            <tbody>
+                            <tr th:each="diffStat : ${stats.difficultyErrorStats}">
+                                <td class="ps-3">
+                                    <span th:if="${diffStat.difficultyLevel != null && diffStat.difficultyLevel.name() == 'EASY'}"
+                                          class="badge bg-success-subtle text-success border border-success-subtle"
+                                          th:text="${diffStat.label}">Dễ</span>
+                                    <span th:if="${diffStat.difficultyLevel != null && diffStat.difficultyLevel.name() == 'MEDIUM'}"
+                                          class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle"
+                                          th:text="${diffStat.label}">Trung bình</span>
+                                    <span th:if="${diffStat.difficultyLevel != null && diffStat.difficultyLevel.name() == 'HARD'}"
+                                          class="badge bg-danger-subtle text-danger border border-danger-subtle"
+                                          th:text="${diffStat.label}">Khó</span>
+                                </td>
+                                <td class="text-center small font-mono-num">
+                                    <span class="text-success fw-semibold" th:text="${diffStat.correctCount}">0</span> /
+                                    <span class="text-danger fw-semibold" th:text="${diffStat.wrongCount}">0</span>
+                                    <small class="text-muted" th:text="'(' + ${diffStat.totalResponses} + ')'">(0)</small>
+                                </td>
+                                <td class="text-center">
+                                    <span class="small fw-semibold font-mono-num text-success" th:text="${diffStat.correctRate + '%'}">0%</span>
+                                </td>
+                                <td class="text-end pe-3">
+                                    <span class="small fw-semibold font-mono-num"
+                                          th:classappend="${diffStat.wrongRate >= 50} ? 'text-danger' : (${diffStat.wrongRate >= 25} ? 'text-warning-emphasis' : 'text-success')"
+                                          th:text="${diffStat.wrongRate + '%'}">0%</span>
+                                </td>
+                            </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
     <!-- Per-Question Error Rate Analysis -->
     <div th:if="${!#lists.isEmpty(stats.questionErrorStats)}" class="card overflow-hidden mt-4">
         <div class="card-header card-header-oep d-flex flex-wrap justify-content-between align-items-center gap-2">
@@ -209,9 +371,12 @@
                 <thead>
                 <tr>
                     <th class="ps-3" style="width: 85px;">Câu số</th>
+                    <th style="width: 155px;">Chương</th>
+                    <th style="width: 115px;">Độ khó</th>
                     <th>Nội dung câu hỏi</th>
-                    <th style="width: 140px;">Số lượt làm sai</th>
-                    <th style="width: 220px;">Tỷ lệ sai</th>
+                    <th style="width: 150px;">Đúng / Sai (Tổng)</th>
+                    <th style="width: 95px;">Tỷ lệ đúng</th>
+                    <th style="width: 210px;" class="pe-3">Tỷ lệ sai</th>
                 </tr>
                 </thead>
                 <tbody>
@@ -220,13 +385,39 @@
                         <span class="badge bg-secondary-subtle text-dark border" th:text="'Câu ' + ${qStat.questionOrder}">Câu 1</span>
                     </td>
                     <td>
-                        <div class="small text-dark text-truncate" style="max-width: 560px;"
-                             th:title="${qStat.content}" th:text="${qStat.content}">Nội dung câu hỏi</div>
-                    </td>
-                    <td class="small">
-                        <strong th:text="${qStat.wrongCount}">0</strong> / <span th:text="${qStat.totalResponses}">0</span> bài
+                        <div th:if="${qStat.chapterNumber != null}">
+                            <span class="badge bg-light text-dark border font-mono-num"
+                                  th:text="'Ch. ' + ${qStat.chapterNumber}">Ch. 1</span>
+                            <div th:if="${qStat.chapterTitle != null}" class="small text-muted text-truncate mt-1" style="max-width: 140px;"
+                                 th:title="${qStat.chapterTitle}" th:text="${qStat.chapterTitle}">Chương 1</div>
+                        </div>
+                        <span th:unless="${qStat.chapterNumber != null}" class="text-muted small">&mdash;</span>
                     </td>
                     <td>
+                        <span th:if="${qStat.difficultyLevel != null && qStat.difficultyLevel.name() == 'EASY'}"
+                              class="badge bg-success-subtle text-success border border-success-subtle"
+                              th:text="${qStat.difficultyLabel ?: 'Dễ'}">Dễ</span>
+                        <span th:if="${qStat.difficultyLevel != null && qStat.difficultyLevel.name() == 'MEDIUM'}"
+                              class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle"
+                              th:text="${qStat.difficultyLabel ?: 'Trung bình'}">Trung bình</span>
+                        <span th:if="${qStat.difficultyLevel != null && qStat.difficultyLevel.name() == 'HARD'}"
+                              class="badge bg-danger-subtle text-danger border border-danger-subtle"
+                              th:text="${qStat.difficultyLabel ?: 'Khó'}">Khó</span>
+                        <span th:if="${qStat.difficultyLevel == null}" class="text-muted small">&mdash;</span>
+                    </td>
+                    <td>
+                        <div class="small text-dark text-truncate" style="max-width: 460px;"
+                             th:title="${qStat.content}" th:text="${qStat.content}">Nội dung câu hỏi</div>
+                    </td>
+                    <td class="small font-mono-num">
+                        <span class="text-success fw-semibold" th:text="${qStat.correctCount}">0</span> /
+                        <span class="text-danger fw-semibold" th:text="${qStat.wrongCount}">0</span>
+                        <small class="text-muted" th:text="'(' + ${qStat.totalResponses} + ' bài)'">(0 bài)</small>
+                    </td>
+                    <td class="small">
+                        <span class="fw-semibold font-mono-num text-success" th:text="${qStat.correctRate + '%'}">0%</span>
+                    </td>
+                    <td class="pe-3">
                         <div class="d-flex align-items-center gap-2">
                             <div class="progress flex-grow-1" style="height: 8px;">
                                 <div class="progress-bar"
@@ -234,7 +425,7 @@
                                      th:classappend="${qStat.wrongRate >= 50} ? 'bg-danger' : (${qStat.wrongRate >= 25} ? 'bg-warning' : 'bg-success')"
                                      th:style="'width: ' + ${qStat.wrongRate} + '%'"></div>
                             </div>
-                            <span class="small fw-semibold"
+                            <span class="small fw-semibold font-mono-num"
                                   th:classappend="${qStat.wrongRate >= 50} ? 'text-danger' : (${qStat.wrongRate >= 25} ? 'text-warning-emphasis' : 'text-success')"
                                   th:text="${qStat.wrongRate + '%'}">0%</span>
                         </div>
@@ -249,91 +440,217 @@
 <th:block id="pageScripts">
     <script th:inline="javascript">
         /*<![CDATA[*/
-        const range0To2 = /*[[${stats.scoreDistribution.range0To2}]]*/ 0;
-        const range2To4 = /*[[${stats.scoreDistribution.range2To4}]]*/ 0;
-        const range4To6 = /*[[${stats.scoreDistribution.range4To6}]]*/ 0;
-        const range6To8 = /*[[${stats.scoreDistribution.range6To8}]]*/ 0;
-        const range8To10 = /*[[${stats.scoreDistribution.range8To10}]]*/ 0;
+        (function () {
+            if (typeof Chart === 'undefined') return;
 
-        const passedCount = /*[[${stats.passedCount}]]*/ 0;
-        const failedCount = /*[[${stats.failedCount}]]*/ 0;
-        const totalAttempts = /*[[${stats.totalAttempts}]]*/ 0;
+            const range0To2 = /*[[${stats.scoreDistribution.range0To2}]]*/ 0;
+            const range2To4 = /*[[${stats.scoreDistribution.range2To4}]]*/ 0;
+            const range4To6 = /*[[${stats.scoreDistribution.range4To6}]]*/ 0;
+            const range6To8 = /*[[${stats.scoreDistribution.range6To8}]]*/ 0;
+            const range8To10 = /*[[${stats.scoreDistribution.range8To10}]]*/ 0;
 
-        const ctxBar = document.getElementById('scoreDistChart').getContext('2d');
-        new Chart(ctxBar, {
-            type: 'bar',
-            data: {
-                labels: ['0 - 1.9 đ', '2.0 - 3.9 đ', '4.0 - 5.9 đ', '6.0 - 7.9 đ', '8.0 - 10 đ'],
-                datasets: [{
-                    label: 'Số lượng bài thi',
-                    data: [range0To2, range2To4, range4To6, range6To8, range8To10],
-                    backgroundColor: [
-                        'rgba(153, 27, 27, 0.85)',
-                        'rgba(185, 56, 34, 0.85)',
-                        'rgba(146, 64, 14, 0.85)',
-                        'rgba(30, 58, 138, 0.85)',
-                        'rgba(22, 101, 52, 0.85)'
-                    ],
-                    borderColor: ['#991B1B', '#B93822', '#92400E', '#1E3A8A', '#166534'],
-                    borderWidth: 1,
-                    borderRadius: 2
-                }]
-            },
-            options: {
-                responsive: true,
-                maintainAspectRatio: false,
-                scales: {
-                    y: {
-                        beginAtZero: true,
-                        ticks: { precision: 0, stepSize: 1 },
-                        title: { display: true, text: 'Số lượng bài thi' }
+            const passedCount = /*[[${stats.passedCount}]]*/ 0;
+            const failedCount = /*[[${stats.failedCount}]]*/ 0;
+            const totalAttempts = /*[[${stats.totalAttempts}]]*/ 0;
+
+            const chapterStats = /*[[${stats.chapterErrorStats}]]*/ [];
+            const difficultyStats = /*[[${stats.difficultyErrorStats}]]*/ [];
+
+            const scoreCanvas = document.getElementById('scoreDistChart');
+            if (scoreCanvas) {
+                new Chart(scoreCanvas.getContext('2d'), {
+                    type: 'bar',
+                    data: {
+                        labels: ['0 - 1.9 đ', '2.0 - 3.9 đ', '4.0 - 5.9 đ', '6.0 - 7.9 đ', '8.0 - 10 đ'],
+                        datasets: [{
+                            label: 'Số lượng bài thi',
+                            data: [range0To2, range2To4, range4To6, range6To8, range8To10],
+                            backgroundColor: [
+                                'rgba(153, 27, 27, 0.85)',
+                                'rgba(185, 56, 34, 0.85)',
+                                'rgba(146, 64, 14, 0.85)',
+                                'rgba(30, 58, 138, 0.85)',
+                                'rgba(22, 101, 52, 0.85)'
+                            ],
+                            borderColor: ['#991B1B', '#B93822', '#92400E', '#1E3A8A', '#166534'],
+                            borderWidth: 1,
+                            borderRadius: 2
+                        }]
                     },
-                    x: { grid: { display: false } }
-                },
-                plugins: {
-                    legend: { display: false },
-                    tooltip: {
-                        callbacks: {
-                            label: function(context) { return ` ${context.raw} bài thi`; }
-                        }
-                    }
-                }
-            }
-        });
-
-        const ctxPie = document.getElementById('passRateChart').getContext('2d');
-        new Chart(ctxPie, {
-            type: 'doughnut',
-            data: {
-                labels: ['Đạt', 'Chưa đạt'],
-                datasets: [{
-                    data: totalAttempts > 0 ? [passedCount, failedCount] : [0, 0],
-                    backgroundColor: ['rgba(22, 101, 52, 0.88)', 'rgba(185, 56, 34, 0.85)'],
-                    borderColor: ['#166534', '#B93822'],
-                    borderWidth: 1
-                }]
-            },
-            options: {
-                responsive: true,
-                maintainAspectRatio: false,
-                plugins: {
-                    legend: {
-                        position: 'bottom',
-                        labels: { boxWidth: 14, padding: 16 }
-                    },
-                    tooltip: {
-                        callbacks: {
-                            label: function(context) {
-                                const val = context.raw;
-                                const pct = totalAttempts > 0 ? Math.round((val / totalAttempts) * 100) : 0;
-                                return ` ${context.label}: ${val} bài (${pct}%)`;
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        scales: {
+                            y: {
+                                beginAtZero: true,
+                                ticks: { precision: 0, stepSize: 1 },
+                                title: { display: true, text: 'Số lượng bài thi' }
+                            },
+                            x: { grid: { display: false } }
+                        },
+                        plugins: {
+                            legend: { display: false },
+                            tooltip: {
+                                callbacks: {
+                                    label: function(context) { return ` ${context.raw} bài thi`; }
+                                }
                             }
                         }
                     }
-                },
-                cutout: '65%'
+                });
             }
-        });
+
+            const passCanvas = document.getElementById('passRateChart');
+            if (passCanvas) {
+                new Chart(passCanvas.getContext('2d'), {
+                    type: 'doughnut',
+                    data: {
+                        labels: ['Đạt', 'Chưa đạt'],
+                        datasets: [{
+                            data: totalAttempts > 0 ? [passedCount, failedCount] : [0, 0],
+                            backgroundColor: ['rgba(22, 101, 52, 0.88)', 'rgba(185, 56, 34, 0.85)'],
+                            borderColor: ['#166534', '#B93822'],
+                            borderWidth: 1
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: {
+                            legend: {
+                                position: 'bottom',
+                                labels: { boxWidth: 14, padding: 16 }
+                            },
+                            tooltip: {
+                                callbacks: {
+                                    label: function(context) {
+                                        const val = context.raw;
+                                        const pct = totalAttempts > 0 ? Math.round((val / totalAttempts) * 100) : 0;
+                                        return ` ${context.label}: ${val} bài (${pct}%)`;
+                                    }
+                                }
+                            }
+                        },
+                        cutout: '65%'
+                    }
+                });
+            }
+
+            const chapterCanvas = document.getElementById('chapterErrorChart');
+            if (chapterCanvas && chapterStats && chapterStats.length > 0) {
+                new Chart(chapterCanvas.getContext('2d'), {
+                    type: 'bar',
+                    data: {
+                        labels: chapterStats.map(c => `${c.chapterNumber != null ? 'Ch.' + c.chapterNumber + ': ' : ''}${c.chapterTitle || ''}`),
+                        datasets: [
+                            {
+                                label: 'Tỷ lệ sai (%)',
+                                data: chapterStats.map(c => c.wrongRate),
+                                backgroundColor: 'rgba(185, 56, 34, 0.85)',
+                                borderColor: '#B93822',
+                                borderWidth: 1,
+                                borderRadius: 2
+                            },
+                            {
+                                label: 'Tỷ lệ đúng (%)',
+                                data: chapterStats.map(c => c.correctRate),
+                                backgroundColor: 'rgba(22, 101, 52, 0.85)',
+                                borderColor: '#166534',
+                                borderWidth: 1,
+                                borderRadius: 2
+                            }
+                        ]
+                    },
+                    options: {
+                        indexAxis: 'y',
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        scales: {
+                            x: {
+                                stacked: true,
+                                beginAtZero: true,
+                                max: 100,
+                                title: { display: true, text: 'Tỷ lệ (%)' }
+                            },
+                            y: {
+                                stacked: true,
+                                grid: { display: false }
+                            }
+                        },
+                        plugins: {
+                            legend: { position: 'bottom', labels: { boxWidth: 14, padding: 12 } },
+                            tooltip: {
+                                callbacks: {
+                                    label: function(context) {
+                                        const ch = chapterStats[context.dataIndex];
+                                        if (!ch) return '';
+                                        if (context.datasetIndex === 0) {
+                                            return ` Sai: ${ch.wrongRate}% (${ch.wrongCount}/${ch.totalResponses} lượt)`;
+                                        }
+                                        return ` Đúng: ${ch.correctRate}% (${ch.correctCount}/${ch.totalResponses} lượt)`;
+                                    }
+                                }
+                            }
+                        }
+                    }
+                });
+            }
+
+            const diffCanvas = document.getElementById('difficultyErrorChart');
+            if (diffCanvas && difficultyStats && difficultyStats.length > 0) {
+                new Chart(diffCanvas.getContext('2d'), {
+                    type: 'bar',
+                    data: {
+                        labels: difficultyStats.map(d => d.label),
+                        datasets: [
+                            {
+                                label: 'Tỷ lệ đúng (%)',
+                                data: difficultyStats.map(d => d.correctRate),
+                                backgroundColor: 'rgba(22, 101, 52, 0.85)',
+                                borderColor: '#166534',
+                                borderWidth: 1,
+                                borderRadius: 2
+                            },
+                            {
+                                label: 'Tỷ lệ sai (%)',
+                                data: difficultyStats.map(d => d.wrongRate),
+                                backgroundColor: 'rgba(185, 56, 34, 0.85)',
+                                borderColor: '#B93822',
+                                borderWidth: 1,
+                                borderRadius: 2
+                            }
+                        ]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        scales: {
+                            y: {
+                                beginAtZero: true,
+                                max: 100,
+                                title: { display: true, text: 'Tỷ lệ (%)' }
+                            },
+                            x: { grid: { display: false } }
+                        },
+                        plugins: {
+                            legend: { position: 'bottom', labels: { boxWidth: 14, padding: 12 } },
+                            tooltip: {
+                                callbacks: {
+                                    label: function(context) {
+                                        const d = difficultyStats[context.dataIndex];
+                                        if (!d) return '';
+                                        if (context.datasetIndex === 0) {
+                                            return ` Đúng: ${d.correctRate}% (${d.correctCount}/${d.totalResponses} lượt)`;
+                                        }
+                                        return ` Sai: ${d.wrongRate}% (${d.wrongCount}/${d.totalResponses} lượt)`;
+                                    }
+                                }
+                            }
+                        }
+                    }
+                });
+            }
+        })();
         /*]]>*/
     </script>
 </th:block>

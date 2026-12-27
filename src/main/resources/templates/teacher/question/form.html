@@ -185,6 +185,19 @@
                             <small class="text-muted">Giải thích sẽ hiển thị cho sinh viên sau khi hoàn thành bài thi.</small>
                         </div>
 
+                        <!-- Row 6: Chia sẻ vào kho dùng chung -->
+                        <div class="mb-4 p-3 rounded-3 border bg-light bg-opacity-50">
+                            <div class="form-check form-switch mb-1">
+                                <input class="form-check-input" type="checkbox" role="switch" id="sharedSwitch" th:field="*{shared}">
+                                <label class="form-check-label fw-semibold small" for="sharedSwitch">
+                                    Chia sẻ vào kho câu hỏi dùng chung cho giảng viên khác tái sử dụng
+                                </label>
+                            </div>
+                            <small class="text-muted d-block">
+                                Khi bật, các giảng viên khác có thể xem và nhân bản câu hỏi này về môn học của họ khi câu hỏi đang ở trạng thái kích hoạt.
+                            </small>
+                        </div>
+
                         <div class="d-flex justify-content-end gap-2 pt-3 border-top">
                             <a th:href="@{/teacher/questions}" class="btn btn-outline-secondary btn-sm px-3">Hủy bỏ</a>
                             <button type="submit" class="btn btn-primary btn-sm px-4 fw-medium">

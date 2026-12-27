@@ -17,6 +17,14 @@ public class QuestionFilterDTO {
     private DifficultyLevel difficultyLevel;
     private String keyword;
     private Boolean isActive;
+    private Boolean isAiGenerated;
+    private Boolean isShared;
+
+    @Builder.Default
+    private boolean includeSharedBank = false;
+
+    @Builder.Default
+    private String bankScope = "MINE";
 
     @Builder.Default
     private int page = 0;

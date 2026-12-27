@@ -28,6 +28,8 @@ public interface ExamService {
 
     void generateQuestionsByMatrix(ExamMatrixRequestDTO request, Long teacherId);
 
+    void generateVariantsByMatrix(Long examId, int variantCount, List<ExamMatrixRuleDTO> rules, Long teacherId);
+
     void publishExam(Long examId, Long teacherId);
 
     void closeExam(Long examId, Long teacherId);

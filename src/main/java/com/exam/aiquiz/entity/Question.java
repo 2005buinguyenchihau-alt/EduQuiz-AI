@@ -16,7 +16,8 @@ import java.util.List;
     @Index(name = "idx_question_creator", columnList = "created_by"),
     @Index(name = "idx_question_type", columnList = "question_type"),
     @Index(name = "idx_question_difficulty", columnList = "difficulty_level"),
-    @Index(name = "idx_question_active", columnList = "is_active")
+    @Index(name = "idx_question_active", columnList = "is_active"),
+    @Index(name = "idx_question_shared", columnList = "is_shared")
 })
 @Getter
 @Setter
@@ -52,6 +53,10 @@ public class Question {
     @Column(name = "is_active", nullable = false)
     @Builder.Default
     private boolean isActive = true;
+
+    @Column(name = "is_shared", nullable = false, columnDefinition = "boolean default false")
+    @Builder.Default
+    private boolean isShared = false;
 
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "subject_id", nullable = false)

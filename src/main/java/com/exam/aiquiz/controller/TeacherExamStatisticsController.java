@@ -28,17 +28,20 @@ public class TeacherExamStatisticsController {
     public String viewExamResults(
             @PathVariable Long examId,
             @RequestParam(required = false) String searchStudent,
+            @RequestParam(required = false, defaultValue = "false") boolean onlyViolations,
             @AuthenticationPrincipal CustomUserDetails userDetails,
             Model model) {
 
         boolean isAdmin = userDetails.getAuthorities().stream()
                 .anyMatch(a -> a.getAuthority().equals("ROLE_ADMIN"));
 
-        ExamStatisticsResponseDTO stats = examStatisticsService.getExamStatistics(
-                examId, userDetails.getId(), isAdmin, searchStudent);
+        ExamStatisticsResponseDTO stats = onlyViolations
+                ? examStatisticsService.getExamStatistics(examId, userDetails.getId(), isAdmin, searchStudent, true)
+                : examStatisticsService.getExamStatistics(examId, userDetails.getId(), isAdmin, searchStudent);
 
         model.addAttribute("stats", stats);
         model.addAttribute("searchStudent", searchStudent);
+        model.addAttribute("onlyViolations", onlyViolations);
         model.addAttribute("teacherName", userDetails.getFullName());
 
         return "teacher/exams/results";

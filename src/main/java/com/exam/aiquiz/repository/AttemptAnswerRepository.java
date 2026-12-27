@@ -2,6 +2,8 @@ package com.exam.aiquiz.repository;
 
 import com.exam.aiquiz.entity.AttemptAnswer;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
 import java.util.Collection;
@@ -18,4 +20,7 @@ public interface AttemptAnswerRepository extends JpaRepository<AttemptAnswer, Lo
     long countByAttempt_IdAndIsCorrectTrue(Long attemptId);
     long countByQuestion_Id(Long questionId);
     boolean existsByQuestion_Id(Long questionId);
+
+    @Query("SELECT a.attempt.id, COUNT(DISTINCT a.question.id) FROM AttemptAnswer a WHERE a.attempt.id IN :attemptIds GROUP BY a.attempt.id")
+    List<Object[]> countDistinctAnsweredQuestionsByAttemptIds(@Param("attemptIds") Collection<Long> attemptIds);
 }

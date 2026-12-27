@@ -42,6 +42,9 @@ public class QuestionFormDTO {
     @Builder.Default
     private boolean isActive = true;
 
+    @Builder.Default
+    private boolean isShared = false;
+
     @NotEmpty(message = "Câu hỏi phải có ít nhất 2 đáp án lựa chọn")
     @Valid
     @Builder.Default

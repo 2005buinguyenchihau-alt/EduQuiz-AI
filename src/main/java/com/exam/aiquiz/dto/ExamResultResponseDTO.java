@@ -16,6 +16,7 @@ public class ExamResultResponseDTO {
     private Long attemptId;
     private Long examId;
     private String examTitle;
+    private String variantCode;
     private String subjectName;
     private String subjectCode;
     private Double totalScore;

@@ -161,6 +161,11 @@
                     <i class="bi bi-journal-check" aria-hidden="true"></i>
                     <span>Kỳ thi đang mở</span>
                 </a>
+                <a th:href="@{/student/practice}" class="nav-link-sidebar"
+                   th:classappend="${activeNav == 'student-practice'} ? 'active' : ''">
+                    <i class="bi bi-lightning-charge" aria-hidden="true"></i>
+                    <span>Tự luyện tập</span>
+                </a>
                 <a th:href="@{/student/history}" class="nav-link-sidebar"
                    th:classappend="${activeNav == 'student-history'} ? 'active' : ''">
                     <i class="bi bi-clock-history" aria-hidden="true"></i>

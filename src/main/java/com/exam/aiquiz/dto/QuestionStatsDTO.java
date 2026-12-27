@@ -14,4 +14,6 @@ public class QuestionStatsDTO {
     private long activeQuestions;
     private long aiGeneratedQuestions;
     private long lockedOrUsedQuestions;
+    private long sharedQuestions;
+    private long sharedBankQuestions;
 }

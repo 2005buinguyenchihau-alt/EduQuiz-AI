@@ -37,4 +37,10 @@ public class ExamStatisticsResponseDTO {
 
     @Builder.Default
     private List<QuestionErrorStatDTO> questionErrorStats = new ArrayList<>();
+
+    @Builder.Default
+    private List<ChapterErrorStatDTO> chapterErrorStats = new ArrayList<>();
+
+    @Builder.Default
+    private List<DifficultyErrorStatDTO> difficultyErrorStats = new ArrayList<>();
 }

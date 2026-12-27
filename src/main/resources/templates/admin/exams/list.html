@@ -128,17 +128,24 @@
                                   th:text="${exam.submittedCount + ' đã nộp'}">0 đã nộp</span>
                         </td>
                         <td class="text-end pe-4">
-                            <form th:if="${exam.status.name() == 'PUBLISHED'}"
-                                  th:action="@{/admin/exams/{id}/close(id=${exam.id})}"
-                                  method="post"
-                                  class="d-inline"
-                                  onsubmit="return confirm('Xác nhận đóng khẩn cấp đề thi này? Sinh viên sẽ không thể mở lượt thi mới.');">
-                                <input type="hidden" th:if="${_csrf != null}" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/>
-                                <button type="submit" class="btn btn-outline-danger btn-sm">
-                                    <i class="bi bi-stop-circle me-1"></i>Đóng khẩn cấp
-                                </button>
-                            </form>
-                            <span th:unless="${exam.status.name() == 'PUBLISHED'}" class="text-muted small">—</span>
+                            <div class="d-inline-flex flex-wrap gap-1 justify-content-end">
+                                <a th:if="${exam.status.name() == 'PUBLISHED' || exam.status.name() == 'CLOSED'}"
+                                   th:href="@{'/teacher/exams/' + ${exam.id} + '/monitor'}"
+                                   class="btn btn-outline-primary btn-sm">
+                                    <i class="bi bi-broadcast me-1"></i>Giám sát
+                                </a>
+                                <form th:if="${exam.status.name() == 'PUBLISHED'}"
+                                      th:action="@{/admin/exams/{id}/close(id=${exam.id})}"
+                                      method="post"
+                                      class="d-inline"
+                                      onsubmit="return confirm('Xác nhận đóng khẩn cấp đề thi này? Sinh viên sẽ không thể mở lượt thi mới.');">
+                                    <input type="hidden" th:if="${_csrf != null}" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/>
+                                    <button type="submit" class="btn btn-outline-danger btn-sm">
+                                        <i class="bi bi-stop-circle me-1"></i>Đóng khẩn cấp
+                                    </button>
+                                </form>
+                                <span th:if="${exam.status.name() == 'DRAFT'}" class="text-muted small">—</span>
+                            </div>
                         </td>
                     </tr>
                 </tbody>

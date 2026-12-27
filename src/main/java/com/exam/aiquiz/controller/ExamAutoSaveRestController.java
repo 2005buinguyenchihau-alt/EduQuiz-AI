@@ -1,6 +1,7 @@
 package com.exam.aiquiz.controller;
 
 import com.exam.aiquiz.config.CustomUserDetails;
+import com.exam.aiquiz.dto.AttemptStatusResponseDTO;
 import com.exam.aiquiz.dto.AutoSaveAnswerRequestDTO;
 import com.exam.aiquiz.dto.AutoSaveResponseDTO;
 import com.exam.aiquiz.dto.ViolationReportRequestDTO;
@@ -27,6 +28,13 @@ import java.util.Map;
 public class ExamAutoSaveRestController {
 
     private final StudentExamService studentExamService;
+
+    @GetMapping("/{attemptId}/status")
+    public ResponseEntity<AttemptStatusResponseDTO> checkAttemptStatus(
+            @PathVariable Long attemptId,
+            @AuthenticationPrincipal CustomUserDetails userDetails) {
+        return ResponseEntity.ok(studentExamService.getAttemptStatus(attemptId, userDetails.getId()));
+    }
 
     @PostMapping("/{attemptId}/answers")
     public ResponseEntity<?> saveAnswer(

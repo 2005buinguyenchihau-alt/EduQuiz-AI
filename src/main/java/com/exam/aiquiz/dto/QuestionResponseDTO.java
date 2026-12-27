@@ -27,11 +27,29 @@ public class QuestionResponseDTO {
     private int optionCount;
     private boolean isActive;
     private boolean isAiGenerated;
+    private boolean isShared;
+    private Long creatorId;
+    private String creatorName;
+    private boolean owner;
+    private boolean canManageStatus;
+    private boolean canClone;
     private LocalDateTime createdAt;
     private boolean canEdit;
     private boolean canDelete;
 
     public static QuestionResponseDTO fromEntity(Question q, boolean canEdit, boolean canDelete) {
+        Long ownerId = q.getCreatedBy() != null ? q.getCreatedBy().getId() : null;
+        return fromEntity(q, canEdit, canDelete, ownerId);
+    }
+
+    public static QuestionResponseDTO fromEntity(Question q, boolean canEdit, boolean canDelete, Long currentTeacherId) {
+        Long ownerId = q.getCreatedBy() != null ? q.getCreatedBy().getId() : null;
+        boolean isOwner = currentTeacherId != null && ownerId != null && ownerId.equals(currentTeacherId);
+        boolean effectiveCanEdit = isOwner && canEdit;
+        boolean effectiveCanDelete = isOwner && canDelete;
+        boolean effectiveCanManageStatus = isOwner;
+        boolean effectiveCanClone = isOwner || (q.isShared() && q.isActive());
+
         return QuestionResponseDTO.builder()
                 .id(q.getId())
                 .content(q.getContent())
@@ -46,9 +64,15 @@ public class QuestionResponseDTO {
                 .optionCount(q.getOptions() != null ? q.getOptions().size() : 0)
                 .isActive(q.isActive())
                 .isAiGenerated(q.isAiGenerated())
+                .isShared(q.isShared())
+                .creatorId(ownerId)
+                .creatorName(q.getCreatedBy() != null ? q.getCreatedBy().getFullName() : "")
+                .owner(isOwner)
+                .canManageStatus(effectiveCanManageStatus)
+                .canClone(effectiveCanClone)
                 .createdAt(q.getCreatedAt())
-                .canEdit(canEdit)
-                .canDelete(canDelete)
+                .canEdit(effectiveCanEdit)
+                .canDelete(effectiveCanDelete)
                 .build();
     }
 }

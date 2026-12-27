@@ -14,39 +14,75 @@ public class QuestionSpecification {
         return (root, query, cb) -> {
             List<Predicate> predicates = new ArrayList<>();
 
-            // 1. BẮT BUỘC: Giới hạn theo giảng viên sở hữu (IDOR protection)
-            predicates.add(cb.equal(root.get("createdBy").get("id"), teacherId));
+            String scope = (filter != null && filter.getBankScope() != null && !filter.getBankScope().isBlank())
+                    ? filter.getBankScope().trim().toUpperCase()
+                    : "MINE";
+
+            if ("SHARED".equals(scope)) {
+                // Kho dùng chung: chỉ hiển thị câu hỏi được chia sẻ và đang hoạt động
+                predicates.add(cb.isTrue(root.get("isShared")));
+                predicates.add(cb.isTrue(root.get("isActive")));
+            } else if (filter != null && filter.isIncludeSharedBank()) {
+                // Kết hợp kho cá nhân và kho dùng chung đang hoạt động
+                if (teacherId != null) {
+                    Predicate ownPredicate = cb.equal(root.get("createdBy").get("id"), teacherId);
+                    Predicate sharedPredicate = cb.and(
+                            cb.isTrue(root.get("isShared")),
+                            cb.isTrue(root.get("isActive"))
+                    );
+                    predicates.add(cb.or(ownPredicate, sharedPredicate));
+                } else {
+                    predicates.add(cb.and(cb.isTrue(root.get("isShared")), cb.isTrue(root.get("isActive"))));
+                }
+            } else {
+                // Kho của tôi (mặc định): BẮT BUỘC giới hạn theo giảng viên sở hữu (IDOR protection)
+                if (teacherId == null) {
+                    predicates.add(cb.disjunction());
+                } else {
+                    predicates.add(cb.equal(root.get("createdBy").get("id"), teacherId));
+                }
+            }
 
             if (filter == null) {
                 return cb.and(predicates.toArray(new Predicate[0]));
             }
 
-            // 2. Lọc theo Môn học
+            // Lọc theo Môn học
             if (filter.getSubjectId() != null) {
                 predicates.add(cb.equal(root.get("subject").get("id"), filter.getSubjectId()));
             }
 
-            // 3. Lọc theo Chương mục
+            // Lọc theo Chương mục
             if (filter.getChapterId() != null) {
                 predicates.add(cb.equal(root.get("chapter").get("id"), filter.getChapterId()));
             }
 
-            // 4. Lọc theo Loại câu hỏi
+            // Lọc theo Loại câu hỏi
             if (filter.getQuestionType() != null) {
                 predicates.add(cb.equal(root.get("questionType"), filter.getQuestionType()));
             }
 
-            // 5. Lọc theo Độ khó
+            // Lọc theo Độ khó
             if (filter.getDifficultyLevel() != null) {
                 predicates.add(cb.equal(root.get("difficultyLevel"), filter.getDifficultyLevel()));
             }
 
-            // 6. Lọc theo Trạng thái hoạt động
-            if (filter.getIsActive() != null) {
+            // Lọc theo Trạng thái hoạt động (kho dùng chung luôn bắt buộc isActive = true)
+            if (filter.getIsActive() != null && !"SHARED".equals(scope)) {
                 predicates.add(cb.equal(root.get("isActive"), filter.getIsActive()));
             }
 
-            // 7. Tìm kiếm theo Từ khóa (nội dung câu hỏi)
+            // Lọc theo Nguồn AI
+            if (filter.getIsAiGenerated() != null) {
+                predicates.add(cb.equal(root.get("isAiGenerated"), filter.getIsAiGenerated()));
+            }
+
+            // Lọc theo Trạng thái chia sẻ (kho dùng chung luôn bắt buộc isShared = true)
+            if (filter.getIsShared() != null && !"SHARED".equals(scope)) {
+                predicates.add(cb.equal(root.get("isShared"), filter.getIsShared()));
+            }
+
+            // Tìm kiếm theo Từ khóa (nội dung câu hỏi)
             if (filter.getKeyword() != null && !filter.getKeyword().trim().isEmpty()) {
                 String pattern = "%" + filter.getKeyword().trim().toLowerCase() + "%";
                 predicates.add(cb.like(cb.lower(root.get("content")), pattern));

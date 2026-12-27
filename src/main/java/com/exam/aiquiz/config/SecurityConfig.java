@@ -75,7 +75,10 @@ public class SecurityConfig {
                 .requestMatchers(
                     "/teacher/exams/*/results",
                     "/teacher/exams/*/results/export",
-                    "/teacher/exams/*/attempts/*"
+                    "/teacher/exams/*/attempts/*",
+                    "/teacher/exams/*/monitor",
+                    "/api/teacher/exams/*/proctoring",
+                    "/api/teacher/exams/*/proctoring/**"
                 ).hasAnyRole("TEACHER", "ADMIN")
                 .requestMatchers("/teacher/**", "/api/teacher/**").hasRole("TEACHER")
                 .requestMatchers("/student/**", "/api/student/**").hasRole("STUDENT")

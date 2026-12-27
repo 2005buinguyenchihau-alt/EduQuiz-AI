@@ -45,15 +45,24 @@ public class TeacherQuestionController {
                                 @AuthenticationPrincipal CustomUserDetails userDetails,
                                 Model model) {
         Long teacherId = userDetails.getId();
-        Page<QuestionResponseDTO> questionsPage = questionService.searchQuestions(filter, teacherId);
+        QuestionFilterDTO effectiveFilter = filter != null ? filter : new QuestionFilterDTO();
+        String scope = (effectiveFilter.getBankScope() != null && "SHARED".equalsIgnoreCase(effectiveFilter.getBankScope().trim()))
+                ? "SHARED"
+                : "MINE";
+        effectiveFilter.setBankScope(scope);
+        boolean isSharedScope = "SHARED".equals(scope);
+
+        Page<QuestionResponseDTO> questionsPage = questionService.searchQuestions(effectiveFilter, teacherId);
         QuestionStatsDTO questionStats = questionService.getQuestionStatsByTeacher(teacherId);
 
         model.addAttribute("questionsPage", questionsPage);
         model.addAttribute("questionStats", questionStats != null ? questionStats : new QuestionStatsDTO());
-        model.addAttribute("filter", filter != null ? filter : new QuestionFilterDTO());
+        model.addAttribute("filter", effectiveFilter);
+        model.addAttribute("isSharedScope", isSharedScope);
         model.addAttribute("subjects", subjectService.getSubjectsByTeacher(teacherId));
-        if (filter != null && filter.getSubjectId() != null) {
-            model.addAttribute("chapters", chapterService.getChaptersBySubject(filter.getSubjectId(), teacherId));
+        model.addAttribute("sharedSubjects", isSharedScope ? questionService.getSharedQuestionSubjects() : List.of());
+        if (!isSharedScope && effectiveFilter.getSubjectId() != null) {
+            model.addAttribute("chapters", chapterService.getChaptersBySubject(effectiveFilter.getSubjectId(), teacherId));
         } else {
             model.addAttribute("chapters", List.of());
         }
@@ -136,6 +145,7 @@ public class TeacherQuestionController {
         QuestionDetailResponseDTO detail = questionService.getQuestionDetail(id, teacherId);
 
         model.addAttribute("question", detail);
+        model.addAttribute("subjects", subjectService.getSubjectsByTeacher(teacherId));
         model.addAttribute("teacherName", userDetails.getFullName());
 
         return "teacher/question/detail";
@@ -229,6 +239,23 @@ public class TeacherQuestionController {
         return "redirect:/teacher/questions";
     }
 
+    @PostMapping("/{id}/toggle-share")
+    public String toggleShare(@PathVariable Long id,
+                              @RequestParam(value = "redirectTo", required = false) String redirectTo,
+                              @AuthenticationPrincipal CustomUserDetails userDetails,
+                              RedirectAttributes redirectAttributes) {
+        Long teacherId = userDetails.getId();
+        boolean newShared = questionService.toggleQuestionShare(id, teacherId);
+        redirectAttributes.addFlashAttribute("successMessage",
+                newShared
+                        ? "Đã chia sẻ câu hỏi vào kho dùng chung thành công!"
+                        : "Đã tắt chia sẻ câu hỏi khỏi kho dùng chung!");
+        if ("detail".equalsIgnoreCase(redirectTo)) {
+            return "redirect:/teacher/questions/" + id;
+        }
+        return "redirect:/teacher/questions";
+    }
+
     @PostMapping("/{id}/clone")
     public String cloneQuestion(@PathVariable Long id,
                                 @AuthenticationPrincipal CustomUserDetails userDetails,
@@ -238,6 +265,30 @@ public class TeacherQuestionController {
         redirectAttributes.addFlashAttribute("successMessage",
                 "Đã nhân bản câu hỏi thành công! Bạn có thể cập nhật bản sao này.");
         return "redirect:/teacher/questions/" + cloned.getId() + "/edit";
+    }
+
+    @PostMapping("/{id}/clone-to-bank")
+    public String cloneToBank(@PathVariable Long id,
+                              @RequestParam(value = "targetSubjectId", required = false) Long targetSubjectId,
+                              @RequestParam(value = "targetChapterId", required = false) Long targetChapterId,
+                              @AuthenticationPrincipal CustomUserDetails userDetails,
+                              RedirectAttributes redirectAttributes) {
+        Long teacherId = userDetails.getId();
+        if (targetSubjectId == null || targetChapterId == null) {
+            redirectAttributes.addFlashAttribute("errorMessage",
+                    "Vui lòng chọn đầy đủ môn học và chương mục đích để nhân bản câu hỏi!");
+            return "redirect:/teacher/questions/" + id;
+        }
+        try {
+            QuestionDetailResponseDTO cloned = questionService.cloneToSubjectChapter(
+                    id, targetSubjectId, targetChapterId, teacherId);
+            redirectAttributes.addFlashAttribute("successMessage",
+                    "Đã nhân bản câu hỏi về ngân hàng môn học của bạn thành công! Bạn có thể chỉnh sửa ngay.");
+            return "redirect:/teacher/questions/" + cloned.getId() + "/edit";
+        } catch (BusinessRuleException ex) {
+            redirectAttributes.addFlashAttribute("errorMessage", ex.getMessage());
+            return "redirect:/teacher/questions/" + id;
+        }
     }
 
     // =========================================================================

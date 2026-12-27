@@ -18,7 +18,7 @@ import java.util.List;
 @NoArgsConstructor
 @AllArgsConstructor
 @Builder
-@ToString(exclude = {"subject", "createdBy", "examQuestions"})
+@ToString(exclude = {"subject", "createdBy", "examQuestions", "variants"})
 public class Exam {
 
     @Id
@@ -48,6 +48,10 @@ public class Exam {
     @Builder.Default
     private boolean shuffleQuestions = true;
 
+    @Column(name = "shuffle_options", nullable = false, columnDefinition = "boolean default true")
+    @Builder.Default
+    private boolean shuffleOptions = true;
+
     @Column(name = "pass_score", nullable = false)
     @Builder.Default
     private Double passScore = 5.0;
@@ -69,6 +73,11 @@ public class Exam {
     @Builder.Default
     private List<ExamQuestion> examQuestions = new ArrayList<>();
 
+    @OneToMany(mappedBy = "exam", cascade = CascadeType.ALL, orphanRemoval = true)
+    @OrderBy("variantCode ASC")
+    @Builder.Default
+    private List<ExamVariant> variants = new ArrayList<>();
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private LocalDateTime createdAt;
 
@@ -83,6 +92,16 @@ public class Exam {
     public void removeExamQuestion(ExamQuestion eq) {
         examQuestions.remove(eq);
         eq.setExam(null);
+    }
+
+    public void addVariant(ExamVariant variant) {
+        variants.add(variant);
+        variant.setExam(this);
+    }
+
+    public void removeVariant(ExamVariant variant) {
+        variants.remove(variant);
+        variant.setExam(null);
     }
 
     @PrePersist

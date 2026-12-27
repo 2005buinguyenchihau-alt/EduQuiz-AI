@@ -35,6 +35,8 @@ public class ExamServiceImpl implements ExamService {
 
     private final ExamRepository examRepository;
     private final ExamQuestionRepository examQuestionRepository;
+    private final ExamVariantRepository examVariantRepository;
+    private final ExamVariantQuestionRepository examVariantQuestionRepository;
     private final ExamAttemptRepository examAttemptRepository;
     private final QuestionRepository questionRepository;
     private final SubjectService subjectService;
@@ -87,31 +89,23 @@ public class ExamServiceImpl implements ExamService {
         long attemptCount = examAttemptRepository.countByExam_Id(examId);
 
         boolean canEdit = (exam.getStatus() == ExamStatus.DRAFT);
-        boolean canPublish = (exam.getStatus() == ExamStatus.DRAFT && exam.getTotalQuestions() > 0);
         boolean canClose = (exam.getStatus() == ExamStatus.PUBLISHED);
         boolean canDelete = (exam.getStatus() == ExamStatus.DRAFT && attemptCount == 0);
 
         List<ExamQuestion> examQuestions = examQuestionRepository.findByExam_IdOrderByQuestionOrderAsc(examId);
+        List<ExamQuestionDetailDTO> questionDTOs = examQuestions.stream()
+                .map(eq -> toExamQuestionDetailDTO(eq.getId(), eq.getQuestion(), eq.getQuestionOrder(), eq.getPoints()))
+                .toList();
 
-        List<ExamQuestionDetailDTO> questionDTOs = examQuestions.stream().map(eq -> {
-            Question q = eq.getQuestion();
-            List<String> options = q.getOptions() != null
-                    ? q.getOptions().stream().map(opt -> opt.getOptionLabel() + ". " + opt.getContent()).toList()
-                    : List.of();
+        List<ExamVariant> variants = resolveExamVariants(exam);
+        List<ExamVariantSummaryDTO> variantDTOs = buildVariantSummaryDTOs(variants);
 
-            return ExamQuestionDetailDTO.builder()
-                    .examQuestionId(eq.getId())
-                    .questionId(q.getId())
-                    .content(q.getContent())
-                    .questionType(q.getQuestionType())
-                    .difficultyLevel(q.getDifficultyLevel())
-                    .chapterId(q.getChapter() != null ? q.getChapter().getId() : null)
-                    .chapterTitle(q.getChapter() != null ? q.getChapter().getChapterTitle() : "")
-                    .questionOrder(eq.getQuestionOrder())
-                    .points(eq.getPoints())
-                    .options(options)
-                    .build();
-        }).toList();
+        boolean hasStandardQuestions = !questionDTOs.isEmpty();
+        boolean hasValidVariants = !variantDTOs.isEmpty() && variantDTOs.stream()
+                .allMatch(v -> v.getTotalQuestions() > 0);
+        boolean canPublish = (exam.getStatus() == ExamStatus.DRAFT
+                && exam.getTotalQuestions() > 0
+                && (hasStandardQuestions || hasValidVariants));
 
         return ExamDetailResponseDTO.builder()
                 .id(exam.getId())
@@ -125,6 +119,7 @@ public class ExamServiceImpl implements ExamService {
                 .endTime(exam.getEndTime())
                 .totalQuestions(exam.getTotalQuestions())
                 .shuffleQuestions(exam.isShuffleQuestions())
+                .shuffleOptions(exam.isShuffleOptions())
                 .passScore(exam.getPassScore())
                 .status(exam.getStatus())
                 .createdByName(exam.getCreatedBy() != null ? exam.getCreatedBy().getFullName() : "")
@@ -135,6 +130,9 @@ public class ExamServiceImpl implements ExamService {
                 .canPublish(canPublish)
                 .canClose(canClose)
                 .canDelete(canDelete)
+                .variantCount(variantDTOs.size())
+                .variantCodes(variantDTOs.stream().map(ExamVariantSummaryDTO::getVariantCode).toList())
+                .variants(variantDTOs)
                 .questions(questionDTOs)
                 .build();
     }
@@ -157,6 +155,7 @@ public class ExamServiceImpl implements ExamService {
                 .endTime(exam.getEndTime())
                 .passScore(exam.getPassScore())
                 .shuffleQuestions(exam.isShuffleQuestions())
+                .shuffleOptions(exam.isShuffleOptions())
                 .build();
     }
 
@@ -180,6 +179,7 @@ public class ExamServiceImpl implements ExamService {
                 .endTime(dto.getEndTime())
                 .passScore(dto.getPassScore() != null ? dto.getPassScore() : 5.0)
                 .shuffleQuestions(dto.isShuffleQuestions())
+                .shuffleOptions(dto.isShuffleOptions())
                 .status(ExamStatus.DRAFT)
                 .totalQuestions(0)
                 .subject(subject)
@@ -217,6 +217,7 @@ public class ExamServiceImpl implements ExamService {
         exam.setEndTime(dto.getEndTime());
         exam.setPassScore(dto.getPassScore() != null ? dto.getPassScore() : 5.0);
         exam.setShuffleQuestions(dto.isShuffleQuestions());
+        exam.setShuffleOptions(dto.isShuffleOptions());
 
         Exam updated = examRepository.save(exam);
         log.info("Giảng viên ID {} cập nhật đề thi ID {}: {}", teacherId, examId, updated.getTitle());
@@ -250,6 +251,10 @@ public class ExamServiceImpl implements ExamService {
             throw new BusinessRuleException("Không thể thêm câu hỏi vào đề thi đã công bố hoặc đã đóng!");
         }
 
+        if (!resolveExamVariants(exam).isEmpty()) {
+            throw new BusinessRuleException("Đề thi đang sử dụng nhiều mã đề độc lập! Vui lòng sinh lại 1 đề chuẩn theo ma trận trước khi chọn câu hỏi thủ công.");
+        }
+
         if (questionIds == null || questionIds.isEmpty()) {
             throw new BusinessRuleException("Vui lòng chọn ít nhất 1 câu hỏi để thêm vào đề thi!");
         }
@@ -268,11 +273,20 @@ public class ExamServiceImpl implements ExamService {
             Question q = questionRepository.findById(qId)
                     .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy câu hỏi ID: " + qId));
 
-            if (!q.getSubject().getId().equals(subjectId)) {
-                throw new BusinessRuleException("Câu hỏi ID " + qId + " không thuộc môn học '" + exam.getSubject().getSubjectName() + "' của đề thi!");
+            boolean isOwnedByOtherTeacher = q.getCreatedBy() != null && !q.getCreatedBy().getId().equals(teacherId);
+            if (isOwnedByOtherTeacher && (!q.isShared() || !q.isActive())) {
+                log.warn("Cảnh báo IDOR: Giảng viên ID {} cố gắng đưa câu hỏi ID {} của giảng viên khác vào đề thi ID {}",
+                        teacherId, qId, examId);
+                throw new AccessDeniedException("Bạn không có quyền sử dụng câu hỏi ID " + qId + " của giảng viên khác!");
             }
+
             if (!q.isActive()) {
                 throw new BusinessRuleException("Câu hỏi ID " + qId + " hiện đang bị vô hiệu hóa, không thể đưa vào đề thi!");
+            }
+
+            boolean sameSubject = q.getSubject() != null && q.getSubject().getId().equals(subjectId);
+            if (!sameSubject && !q.isShared()) {
+                throw new BusinessRuleException("Câu hỏi ID " + qId + " không thuộc môn học '" + exam.getSubject().getSubjectName() + "' của đề thi!");
             }
             toAdd.add(q);
         }
@@ -344,62 +358,12 @@ public class ExamServiceImpl implements ExamService {
             throw new BusinessRuleException("Vui lòng cung cấp ít nhất một quy tắc ma trận!");
         }
 
-        Long subjectId = exam.getSubject().getId();
-        Set<Long> pickedQuestionIds = new HashSet<>();
-        List<Question> selectedQuestions = new ArrayList<>();
+        List<MatrixRulePool> rulePools = buildMatrixPools(exam, request.getRules(), teacherId);
+        List<Question> selectedQuestions = pickQuestionsForVariant(rulePools, new HashMap<>());
 
-        // 1. Kiểm tra xác thực (Validation & Dry-run)
-        for (int i = 0; i < request.getRules().size(); i++) {
-            ExamMatrixRuleDTO rule = request.getRules().get(i);
-            DifficultyLevel diff = rule.getDifficultyLevel();
-            int requestedCount = rule.getQuestionCount();
+        // Xóa cả các câu hỏi chuẩn và các mã đề cũ (nếu có) và flush trước khi thêm mới
+        clearExamQuestionsAndVariants(exam, examId);
 
-            if (requestedCount < 1) {
-                throw new BusinessRuleException("Quy tắc thứ " + (i + 1) + ": Số lượng câu hỏi phải >= 1!");
-            }
-
-            List<Question> pool;
-            String targetName;
-
-            if (rule.getChapterId() != null) {
-                Chapter chapter = chapterService.getChapterByIdAndTeacher(rule.getChapterId(), teacherId);
-                if (!chapter.getSubject().getId().equals(subjectId)) {
-                    throw new BusinessRuleException("Chương '" + chapter.getChapterTitle() + "' không thuộc môn học của đề thi!");
-                }
-                pool = questionRepository.findByChapter_IdAndDifficultyLevelAndIsActiveTrue(rule.getChapterId(), diff);
-                targetName = "Chương " + chapter.getChapterNumber() + " ('" + chapter.getChapterTitle() + "')";
-            } else {
-                pool = questionRepository.findBySubject_IdAndDifficultyLevelAndIsActiveTrue(subjectId, diff);
-                targetName = "Toàn môn học '" + exam.getSubject().getSubjectName() + "'";
-            }
-
-            // Loại trừ những câu hỏi đã được chọn ở quy tắc trước (nếu có trùng pool)
-            List<Question> available = pool.stream()
-                    .filter(q -> !pickedQuestionIds.contains(q.getId()))
-                    .collect(Collectors.toList());
-
-            if (available.size() < requestedCount) {
-                throw new BusinessRuleException(String.format(
-                        "Kho câu hỏi không đủ đáp ứng ma trận đề thi: %s, mức độ '%s' hiện chỉ có %d câu khả dụng (yêu cầu %d câu)!",
-                        targetName, diff.getDisplayName(), available.size(), requestedCount
-                ));
-            }
-
-            // Bốc ngẫu nhiên
-            Collections.shuffle(available);
-            List<Question> chosen = available.subList(0, requestedCount);
-            for (Question q : chosen) {
-                pickedQuestionIds.add(q.getId());
-                selectedQuestions.add(q);
-            }
-        }
-
-        // 2. Xóa các câu hỏi cũ của đề thi (nếu có) và flush trước khi thêm mới để tránh đụng uk_exam_question
-        exam.getExamQuestions().clear();
-        examQuestionRepository.deleteByExam_Id(examId);
-        examQuestionRepository.flush();
-
-        // 3. Thêm các câu hỏi vừa bốc vào đề thi
         int order = 1;
         for (Question q : selectedQuestions) {
             ExamQuestion eq = ExamQuestion.builder()
@@ -421,6 +385,72 @@ public class ExamServiceImpl implements ExamService {
 
     @Override
     @Transactional
+    public void generateVariantsByMatrix(Long examId, int variantCount, List<ExamMatrixRuleDTO> rules, Long teacherId) {
+        if (variantCount < 1 || variantCount > 10) {
+            throw new BusinessRuleException("Số lượng mã đề cần sinh phải từ 1 đến 10!");
+        }
+
+        if (variantCount == 1) {
+            generateQuestionsByMatrix(ExamMatrixRequestDTO.builder()
+                    .examId(examId)
+                    .rules(rules)
+                    .build(), teacherId);
+            return;
+        }
+
+        Exam exam = getExamAndVerifyOwner(examId, teacherId);
+        if (exam.getStatus() != ExamStatus.DRAFT) {
+            throw new BusinessRuleException("Không thể sinh mã đề cho đề thi đã công bố hoặc đã kết thúc!");
+        }
+
+        if (rules == null || rules.isEmpty()) {
+            throw new BusinessRuleException("Vui lòng cung cấp ít nhất một quy tắc ma trận!");
+        }
+
+        // 1. Validate quỹ câu hỏi & chọn câu hỏi cho tất cả mã đề trong bộ nhớ trước khi xóa dữ liệu cũ
+        List<MatrixRulePool> rulePools = buildMatrixPools(exam, rules, teacherId);
+        Map<Long, Integer> usageCountAcrossVariants = new HashMap<>();
+        List<List<Question>> pickedLists = new ArrayList<>();
+        for (int i = 0; i < variantCount; i++) {
+            pickedLists.add(pickQuestionsForVariant(rulePools, usageCountAcrossVariants));
+        }
+
+        // 2. Xóa bộ câu hỏi và mã đề cũ, flush trước khi tạo bộ mã đề mới
+        clearExamQuestionsAndVariants(exam, examId);
+
+        // 3. Tạo các ExamVariant ("101", "102", ...) với thang điểm cân bằng 10.00 cho từng mã đề
+        int perVariantCount = pickedLists.get(0).size();
+        for (int i = 0; i < variantCount; i++) {
+            String variantCode = String.valueOf(101 + i);
+            ExamVariant variant = ExamVariant.builder()
+                    .exam(exam)
+                    .variantCode(variantCode)
+                    .build();
+
+            List<Question> variantQuestions = pickedLists.get(i);
+            int order = 1;
+            for (Question q : variantQuestions) {
+                ExamVariantQuestion evq = ExamVariantQuestion.builder()
+                        .variant(variant)
+                        .question(q)
+                        .questionOrder(order++)
+                        .points(1.0)
+                        .build();
+                variant.addVariantQuestion(evq);
+            }
+            rebalanceVariantPoints(variant);
+            exam.addVariant(variant);
+        }
+
+        exam.setTotalQuestions(perVariantCount);
+        examRepository.save(exam);
+
+        log.info("Giảng viên ID {} đã sinh thành công {} mã đề độc lập ({} câu/mã) cho đề thi ID {}",
+                teacherId, variantCount, perVariantCount, examId);
+    }
+
+    @Override
+    @Transactional
     public void publishExam(Long examId, Long teacherId) {
         Exam exam = getExamAndVerifyOwner(examId, teacherId);
 
@@ -428,15 +458,34 @@ public class ExamServiceImpl implements ExamService {
             throw new BusinessRuleException("Chỉ có thể phát hành đề thi đang ở trạng thái Bản nháp (DRAFT)!");
         }
 
-        if (exam.getTotalQuestions() == 0 || exam.getExamQuestions().isEmpty()) {
+        List<ExamVariant> variants = resolveExamVariants(exam);
+        boolean hasStandardQuestions = exam.getExamQuestions() != null && !exam.getExamQuestions().isEmpty();
+        boolean hasVariants = !variants.isEmpty();
+
+        if (exam.getTotalQuestions() == 0 || (!hasStandardQuestions && !hasVariants)) {
             throw new BusinessRuleException("Đề thi chưa có câu hỏi nào! Vui lòng chọn câu hỏi thủ công hoặc tạo theo ma trận trước khi phát hành.");
         }
 
-        // Kiểm tra xem có câu hỏi nào bị vô hiệu hóa không
-        boolean hasInactive = exam.getExamQuestions().stream()
-                .anyMatch(eq -> !eq.getQuestion().isActive());
-        if (hasInactive) {
-            throw new BusinessRuleException("Đề thi chứa một số câu hỏi đã bị vô hiệu hóa! Vui lòng kiểm tra và thay thế trước khi phát hành.");
+        if (hasVariants) {
+            for (ExamVariant variant : variants) {
+                List<ExamVariantQuestion> vQuestions = resolveVariantQuestions(variant);
+                if (vQuestions.isEmpty()) {
+                    throw new BusinessRuleException("Mã đề " + variant.getVariantCode() + " chưa có câu hỏi nào! Vui lòng sinh lại mã đề trước khi phát hành.");
+                }
+                boolean variantHasInactive = vQuestions.stream()
+                        .anyMatch(evq -> evq.getQuestion() == null || !evq.getQuestion().isActive());
+                if (variantHasInactive) {
+                    throw new BusinessRuleException("Mã đề " + variant.getVariantCode() + " chứa câu hỏi đã bị vô hiệu hóa! Vui lòng kiểm tra và thay thế trước khi phát hành.");
+                }
+            }
+        }
+
+        if (hasStandardQuestions) {
+            boolean hasInactive = exam.getExamQuestions().stream()
+                    .anyMatch(eq -> eq.getQuestion() == null || !eq.getQuestion().isActive());
+            if (hasInactive) {
+                throw new BusinessRuleException("Đề thi chứa một số câu hỏi đã bị vô hiệu hóa! Vui lòng kiểm tra và thay thế trước khi phát hành.");
+            }
         }
 
         if (exam.getEndTime() != null && exam.getEndTime().isBefore(LocalDateTime.now())) {
@@ -467,7 +516,7 @@ public class ExamServiceImpl implements ExamService {
         Exam exam = getExamAndVerifyOwner(examId, teacherId);
         Long subjectId = exam.getSubject().getId();
 
-        List<Question> questions = questionRepository.findBySubject_IdAndIsActiveTrue(subjectId);
+        List<Question> questions = questionRepository.findReusableQuestionsForExam(subjectId);
 
         Set<Long> inExamQuestionIds = exam.getExamQuestions().stream()
                 .map(eq -> eq.getQuestion().getId())
@@ -480,15 +529,26 @@ public class ExamServiceImpl implements ExamService {
                     if (keyword == null || keyword.trim().isEmpty()) return true;
                     return q.getContent().toLowerCase().contains(keyword.trim().toLowerCase());
                 })
-                .map(q -> AvailableQuestionDTO.builder()
-                        .id(q.getId())
-                        .content(q.getContent())
-                        .questionType(q.getQuestionType())
-                        .difficultyLevel(q.getDifficultyLevel())
-                        .chapterId(q.getChapter() != null ? q.getChapter().getId() : null)
-                        .chapterTitle(q.getChapter() != null ? q.getChapter().getChapterTitle() : "")
-                        .inExam(inExamQuestionIds.contains(q.getId()))
-                        .build())
+                .map(q -> {
+                    boolean isOwnQuestion = q.getCreatedBy() != null && q.getCreatedBy().getId().equals(teacherId);
+                    String ownerName = q.getCreatedBy() != null ? q.getCreatedBy().getFullName() : "";
+                    String qSubjectCode = q.getSubject() != null ? q.getSubject().getSubjectCode() : "";
+                    String qSubjectName = q.getSubject() != null ? q.getSubject().getSubjectName() : "";
+                    return AvailableQuestionDTO.builder()
+                            .id(q.getId())
+                            .content(q.getContent())
+                            .questionType(q.getQuestionType())
+                            .difficultyLevel(q.getDifficultyLevel())
+                            .chapterId(q.getChapter() != null ? q.getChapter().getId() : null)
+                            .chapterTitle(q.getChapter() != null ? q.getChapter().getChapterTitle() : "")
+                            .inExam(inExamQuestionIds.contains(q.getId()))
+                            .shared(q.isShared())
+                            .ownerName(ownerName)
+                            .subjectCode(qSubjectCode)
+                            .subjectName(qSubjectName)
+                            .ownedByCurrentTeacher(isOwnQuestion)
+                            .build();
+                })
                 .toList();
     }
 
@@ -551,15 +611,187 @@ public class ExamServiceImpl implements ExamService {
         }
     }
 
-    private void rebalanceExamPoints(Exam exam) {
-        List<ExamQuestion> questions = exam.getExamQuestions();
-        int total = questions.size();
-        if (total == 0) {
-            return;
+    private record MatrixRulePool(String targetName, DifficultyLevel difficultyLevel, int requestedCount, List<Question> pool) {}
+
+    private List<MatrixRulePool> buildMatrixPools(Exam exam, List<ExamMatrixRuleDTO> rules, Long teacherId) {
+        Long subjectId = exam.getSubject().getId();
+        List<MatrixRulePool> rulePools = new ArrayList<>();
+
+        for (int i = 0; i < rules.size(); i++) {
+            ExamMatrixRuleDTO rule = rules.get(i);
+            DifficultyLevel diff = rule.getDifficultyLevel();
+            int requestedCount = rule.getQuestionCount();
+
+            if (requestedCount < 1) {
+                throw new BusinessRuleException("Quy tắc thứ " + (i + 1) + ": Số lượng câu hỏi phải >= 1!");
+            }
+            if (diff == null) {
+                throw new BusinessRuleException("Quy tắc thứ " + (i + 1) + ": Vui lòng chọn độ khó!");
+            }
+
+            List<Question> pool;
+            String targetName;
+
+            if (rule.getChapterId() != null) {
+                Chapter chapter = chapterService.getChapterByIdAndTeacher(rule.getChapterId(), teacherId);
+                if (!chapter.getSubject().getId().equals(subjectId)) {
+                    throw new BusinessRuleException("Chương '" + chapter.getChapterTitle() + "' không thuộc môn học của đề thi!");
+                }
+                pool = questionRepository.findByChapter_IdAndDifficultyLevelAndIsActiveTrue(rule.getChapterId(), diff);
+                targetName = "Chương " + chapter.getChapterNumber() + " ('" + chapter.getChapterTitle() + "')";
+            } else {
+                pool = questionRepository.findBySubject_IdAndDifficultyLevelAndIsActiveTrue(subjectId, diff);
+                targetName = "Toàn môn học '" + exam.getSubject().getSubjectName() + "'";
+            }
+
+            rulePools.add(new MatrixRulePool(targetName, diff, requestedCount, pool));
+        }
+        return rulePools;
+    }
+
+    private List<Question> pickQuestionsForVariant(List<MatrixRulePool> rulePools, Map<Long, Integer> usageCountAcrossVariants) {
+        Set<Long> pickedQuestionIds = new HashSet<>();
+        List<Question> selectedQuestions = new ArrayList<>();
+
+        for (MatrixRulePool rulePool : rulePools) {
+            List<Question> available = rulePool.pool().stream()
+                    .filter(q -> !pickedQuestionIds.contains(q.getId()))
+                    .collect(Collectors.toList());
+
+            if (available.size() < rulePool.requestedCount()) {
+                throw new BusinessRuleException(String.format(
+                        "Kho câu hỏi không đủ đáp ứng ma trận đề thi: %s, mức độ '%s' hiện chỉ có %d câu khả dụng (yêu cầu %d câu)!",
+                        rulePool.targetName(), rulePool.difficultyLevel().getDisplayName(),
+                        available.size(), rulePool.requestedCount()
+                ));
+            }
+
+            // Xáo trộn trước rồi ưu tiên câu ít xuất hiện ở các mã đề trước để các mã đề độc lập tối đa
+            Collections.shuffle(available);
+            if (!usageCountAcrossVariants.isEmpty()) {
+                available.sort(Comparator.comparingInt(q -> usageCountAcrossVariants.getOrDefault(q.getId(), 0)));
+            }
+
+            List<Question> chosen = available.subList(0, rulePool.requestedCount());
+            for (Question q : chosen) {
+                pickedQuestionIds.add(q.getId());
+                selectedQuestions.add(q);
+                usageCountAcrossVariants.merge(q.getId(), 1, Integer::sum);
+            }
+        }
+        return selectedQuestions;
+    }
+
+    private void clearExamQuestionsAndVariants(Exam exam, Long examId) {
+        exam.getExamQuestions().clear();
+        examQuestionRepository.deleteByExam_Id(examId);
+        examQuestionRepository.flush();
+
+        if (exam.getVariants() != null) {
+            exam.getVariants().clear();
+        }
+        if (examVariantRepository != null) {
+            examVariantRepository.deleteByExam_Id(examId);
+            examVariantRepository.flush();
+        }
+    }
+
+    private List<ExamVariant> resolveExamVariants(Exam exam) {
+        if (examVariantRepository != null && exam.getId() != null) {
+            List<ExamVariant> dbVariants = examVariantRepository.findByExam_IdOrderByVariantCodeAsc(exam.getId());
+            if (dbVariants != null && !dbVariants.isEmpty()) {
+                return dbVariants;
+            }
+        }
+        if (exam.getVariants() != null && !exam.getVariants().isEmpty()) {
+            return exam.getVariants();
+        }
+        return List.of();
+    }
+
+    private List<ExamVariantQuestion> resolveVariantQuestions(ExamVariant variant) {
+        if (variant.getVariantQuestions() != null && !variant.getVariantQuestions().isEmpty()) {
+            return variant.getVariantQuestions();
+        }
+        if (examVariantQuestionRepository != null && variant.getId() != null) {
+            return examVariantQuestionRepository.findByVariant_IdOrderByQuestionOrderAsc(variant.getId());
+        }
+        return List.of();
+    }
+
+    private List<ExamVariantSummaryDTO> buildVariantSummaryDTOs(List<ExamVariant> variants) {
+        if (variants == null || variants.isEmpty()) {
+            return List.of();
         }
 
+        List<Long> variantIds = variants.stream()
+                .map(ExamVariant::getId)
+                .filter(Objects::nonNull)
+                .toList();
+
+        Map<Long, List<ExamVariantQuestion>> questionsByVariantId = new HashMap<>();
+        if (!variantIds.isEmpty() && examVariantQuestionRepository != null) {
+            questionsByVariantId = examVariantQuestionRepository
+                    .findByVariant_IdInOrderByQuestionOrderAsc(variantIds)
+                    .stream()
+                    .collect(Collectors.groupingBy(evq -> evq.getVariant().getId()));
+        }
+
+        List<ExamVariantSummaryDTO> result = new ArrayList<>();
+        for (ExamVariant variant : variants) {
+            List<ExamVariantQuestion> evqList = (variant.getId() != null && questionsByVariantId.containsKey(variant.getId()))
+                    ? questionsByVariantId.get(variant.getId())
+                    : (variant.getVariantQuestions() != null ? variant.getVariantQuestions() : List.of());
+
+            List<ExamQuestionDetailDTO> qDTOs = evqList.stream()
+                    .map(evq -> toExamQuestionDetailDTO(evq.getId(), evq.getQuestion(), evq.getQuestionOrder(), evq.getPoints()))
+                    .toList();
+
+            result.add(ExamVariantSummaryDTO.builder()
+                    .id(variant.getId())
+                    .variantCode(variant.getVariantCode())
+                    .totalQuestions(qDTOs.size())
+                    .questions(qDTOs)
+                    .build());
+        }
+        return result;
+    }
+
+    private ExamQuestionDetailDTO toExamQuestionDetailDTO(Long linkId, Question q, Integer order, Double points) {
+        List<String> options = q.getOptions() != null
+                ? q.getOptions().stream().map(opt -> opt.getOptionLabel() + ". " + opt.getContent()).toList()
+                : List.of();
+
+        return ExamQuestionDetailDTO.builder()
+                .examQuestionId(linkId)
+                .questionId(q.getId())
+                .content(q.getContent())
+                .questionType(q.getQuestionType())
+                .difficultyLevel(q.getDifficultyLevel())
+                .chapterId(q.getChapter() != null ? q.getChapter().getId() : null)
+                .chapterTitle(q.getChapter() != null ? q.getChapter().getChapterTitle() : "")
+                .questionOrder(order)
+                .points(points)
+                .options(options)
+                .build();
+    }
+
+    private void rebalanceExamPoints(Exam exam) {
+        List<ExamQuestion> questions = exam.getExamQuestions();
+        distributePointsEvenly(questions.size(), (idx, pts) -> questions.get(idx).setPoints(pts));
+    }
+
+    private void rebalanceVariantPoints(ExamVariant variant) {
+        List<ExamVariantQuestion> questions = variant.getVariantQuestions();
+        distributePointsEvenly(questions.size(), (idx, pts) -> questions.get(idx).setPoints(pts));
+    }
+
+    private void distributePointsEvenly(int total, java.util.function.BiConsumer<Integer, Double> setter) {
+        if (total <= 0) {
+            return;
+        }
         if (total == 1) {
-            questions.get(0).setPoints(10.0);
+            setter.accept(0, 10.0);
             return;
         }
 
@@ -569,10 +801,10 @@ public class ExamServiceImpl implements ExamService {
         BigDecimal allocated = BigDecimal.ZERO;
 
         for (int i = 0; i < total - 1; i++) {
-            questions.get(i).setPoints(basePoint.doubleValue());
+            setter.accept(i, basePoint.doubleValue());
             allocated = allocated.add(basePoint);
         }
         BigDecimal lastPoint = totalPoints.subtract(allocated).max(BigDecimal.ZERO);
-        questions.get(total - 1).setPoints(lastPoint.doubleValue());
+        setter.accept(total - 1, lastPoint.doubleValue());
     }
 }

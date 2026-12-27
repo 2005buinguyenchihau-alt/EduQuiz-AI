@@ -1,0 +1,456 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{fragments/layout :: shell('Tự luyện tập', 'student-practice', 'Tự luyện tập', ~{::#pageContent}, ~{::#pageHead}, ~{::#pageScripts})}">
+<head>
+    <th:block id="pageHead">
+        <style>
+            .chapter-option-row {
+                display: flex;
+                align-items: center;
+                justify-content: space-between;
+                gap: 0.75rem;
+                padding: 0.6rem 0.85rem;
+                border: 1px solid var(--border-color);
+                border-radius: var(--control-radius);
+                background-color: var(--bg-surface);
+                cursor: pointer;
+                transition: background-color 0.14s ease, border-color 0.14s ease;
+            }
+            .chapter-option-row:hover {
+                background-color: #FAF8F4;
+                border-color: var(--border-ink);
+            }
+            .chapter-option-row:has(input:checked) {
+                background-color: var(--accent-soft);
+                border-color: var(--accent-primary);
+            }
+            .preset-count-btn.active {
+                background-color: var(--ink-dark);
+                border-color: var(--ink-dark);
+                color: var(--paper-bg);
+            }
+        </style>
+    </th:block>
+</head>
+<body>
+<div id="pageContent">
+    <nav aria-label="breadcrumb" class="mb-2">
+        <ol class="breadcrumb small mb-0">
+            <li class="breadcrumb-item"><a th:href="@{/student/dashboard}">Tổng quan</a></li>
+            <li class="breadcrumb-item active" aria-current="page">Tự luyện tập</li>
+        </ol>
+    </nav>
+
+    <!-- Editorial Masthead -->
+    <header class="editorial-page-head d-flex flex-wrap justify-content-between align-items-end gap-3">
+        <div>
+            <div class="editorial-kicker">Ôn tập chủ động &bull; Ngân hàng câu hỏi</div>
+            <h1 class="editorial-page-title">Tạo đề Tự luyện tập</h1>
+            <p class="text-muted small mb-0">
+                Chọn môn học, chương kiến thức, mức độ và số câu để luyện tập tự do. Câu hỏi đang nằm trong kỳ thi mở được ẩn tự động để đảm bảo công bằng khảo thí.
+            </p>
+        </div>
+        <div class="d-flex flex-wrap gap-2">
+            <a th:href="@{/student/mistakes}" class="btn btn-outline-ink btn-sm px-3">
+                <i class="bi bi-journal-bookmark" aria-hidden="true"></i>
+                <span>Sổ tay câu sai</span>
+            </a>
+            <a th:href="@{/student/exams}" class="btn btn-outline-ink btn-sm px-3">
+                <i class="bi bi-journal-check" aria-hidden="true"></i>
+                <span>Kỳ thi đang mở</span>
+            </a>
+        </div>
+    </header>
+
+    <!-- Alerts -->
+    <div th:if="${successMessage}" class="alert alert-success alert-dismissible fade show mb-4" role="alert">
+        <i class="bi bi-check-circle-fill me-2" aria-hidden="true"></i>
+        <span th:text="${successMessage}"></span>
+        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Đóng"></button>
+    </div>
+
+    <div th:if="${errorMessage}" class="alert alert-danger alert-dismissible fade show mb-4" role="alert">
+        <i class="bi bi-exclamation-triangle-fill me-2" aria-hidden="true"></i>
+        <span th:text="${errorMessage}"></span>
+        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Đóng"></button>
+    </div>
+
+    <!-- Summary Ledger -->
+    <section class="ledger-strip mb-4" aria-label="Thống kê tự luyện tập">
+        <div class="ledger-cell">
+            <div class="ledger-cell-label">Môn học khả dụng</div>
+            <div class="ledger-cell-value" th:text="${#lists.size(availableSubjects)}">0</div>
+            <div class="ledger-cell-note">Có câu hỏi ngoài đề thi đang mở</div>
+        </div>
+        <div class="ledger-cell">
+            <div class="ledger-cell-label">Tổng lượt đã tạo</div>
+            <div class="ledger-cell-value" th:text="${#lists.size(history)}">0</div>
+            <div class="ledger-cell-note">Tất cả phiên tự luyện tập</div>
+        </div>
+        <div class="ledger-cell">
+            <div class="ledger-cell-label">Đã hoàn thành</div>
+            <div class="ledger-cell-value" style="color: var(--status-success);" th:text="${completedPracticeCount ?: 0}">0</div>
+            <div class="ledger-cell-note">Đã chấm điểm và xem giải thích</div>
+        </div>
+        <div class="ledger-cell">
+            <div class="ledger-cell-label">Điểm trung bình</div>
+            <div class="ledger-cell-value text-primary" th:text="${averagePracticeScore ?: 0.0}">0.0</div>
+            <div class="ledger-cell-note">Thang điểm 10 (không tính điểm thi)</div>
+        </div>
+    </section>
+
+    <div class="row g-4">
+        <!-- Left Column: Practice Config Form -->
+        <div class="col-lg-7">
+            <section class="card overflow-hidden">
+                <div class="card-header card-header-oep d-flex justify-content-between align-items-center">
+                    <div>
+                        <h2 class="h6 mb-0 fw-bold">Cấu hình bộ câu hỏi tự luyện</h2>
+                        <small>Hệ thống rút ngẫu nhiên câu hỏi từ ngân hàng học liệu khả dụng</small>
+                    </div>
+                    <span id="availablePoolBadge" class="badge bg-light text-primary border font-mono-num">
+                        0 câu khả dụng
+                    </span>
+                </div>
+
+                <div class="card-body p-4">
+                    <div th:if="${#lists.isEmpty(availableSubjects)}" class="text-center py-4 text-muted">
+                        <i class="bi bi-journal-x fs-1 d-block mb-2" aria-hidden="true"></i>
+                        <h3 class="h6 fw-bold text-dark">Hiện chưa có câu hỏi khả dụng để tự luyện tập</h3>
+                        <p class="small mb-3">
+                            Ngân hàng câu hỏi chưa có câu kích hoạt hoặc toàn bộ câu hỏi hiện nằm trong các kỳ thi đang mở.
+                        </p>
+                        <a th:href="@{/student/mistakes}" class="btn btn-outline-ink btn-sm">Ôn tập Sổ tay câu sai</a>
+                    </div>
+
+                    <form th:unless="${#lists.isEmpty(availableSubjects)}"
+                          th:action="@{/student/practice/start}"
+                          th:object="${practiceConfig}"
+                          method="post"
+                          id="practiceConfigForm"
+                          class="vstack gap-3">
+
+                        <div id="dynamicWarningAlert" class="alert alert-warning small py-2 mb-0 d-none" role="alert"></div>
+
+                        <div>
+                            <label for="subjectSelect" class="form-label small fw-semibold mb-1">
+                                Môn học <span class="text-danger">*</span>
+                            </label>
+                            <select id="subjectSelect" th:field="*{subjectId}" class="form-select" required>
+                                <option th:each="sb : ${availableSubjects}"
+                                        th:value="${sb.subjectId}"
+                                        th:attr="data-total=${sb.availableQuestionCount}"
+                                        th:text="${sb.subjectCode + ' - ' + sb.subjectName + ' (' + sb.availableQuestionCount + ' câu khả dụng)'}">
+                                    CS201 - Cấu trúc dữ liệu
+                                </option>
+                            </select>
+                        </div>
+
+                        <div class="row g-3">
+                            <div class="col-md-6">
+                                <label for="difficultySelect" class="form-label small fw-semibold mb-1">Mức độ khó</label>
+                                <select id="difficultySelect" th:field="*{difficulty}" class="form-select">
+                                    <option value="">Tất cả mức độ</option>
+                                    <option th:each="d : ${difficulties}"
+                                            th:value="${d.name()}"
+                                            th:text="${d.displayName}">Trung bình</option>
+                                </select>
+                            </div>
+
+                            <div class="col-md-6">
+                                <label for="questionCountInput" class="form-label small fw-semibold mb-1">
+                                    Số lượng câu hỏi (1 - 50) <span class="text-danger">*</span>
+                                </label>
+                                <input type="number"
+                                       id="questionCountInput"
+                                       th:field="*{questionCount}"
+                                       class="form-control font-mono-num"
+                                       min="1"
+                                       max="50"
+                                       required>
+                                <div class="d-flex flex-wrap gap-1 mt-2">
+                                    <button type="button" class="btn btn-outline-secondary btn-sm py-0 px-2 font-mono-num preset-count-btn" data-count="5">5</button>
+                                    <button type="button" class="btn btn-outline-secondary btn-sm py-0 px-2 font-mono-num preset-count-btn" data-count="10">10</button>
+                                    <button type="button" class="btn btn-outline-secondary btn-sm py-0 px-2 font-mono-num preset-count-btn" data-count="15">15</button>
+                                    <button type="button" class="btn btn-outline-secondary btn-sm py-0 px-2 font-mono-num preset-count-btn" data-count="20">20</button>
+                                    <button type="button" class="btn btn-outline-secondary btn-sm py-0 px-2 font-mono-num preset-count-btn" data-count="30">30</button>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div>
+                            <div class="d-flex justify-content-between align-items-center mb-1">
+                                <label class="form-label small fw-semibold mb-0">Chọn chương kiến thức (tùy chọn)</label>
+                                <div class="d-flex gap-2">
+                                    <button type="button" class="btn btn-link btn-sm p-0 text-decoration-none small" onclick="toggleAllChapters(true)">Chọn tất cả</button>
+                                    <span class="text-muted small">&bull;</span>
+                                    <button type="button" class="btn btn-link btn-sm p-0 text-decoration-none small" onclick="toggleAllChapters(false)">Bỏ chọn</button>
+                                </div>
+                            </div>
+                            <p class="small text-muted mb-2">
+                                Nếu không chọn chương cụ thể, hệ thống sẽ bốc ngẫu nhiên câu hỏi trên toàn môn học đã chọn.
+                            </p>
+
+                            <div id="chaptersContainer" class="vstack gap-2" style="max-height: 250px; overflow-y: auto;">
+                                <div th:if="${#lists.isEmpty(chapters)}" class="p-3 border text-center small text-muted bg-light">
+                                    Không có chương khả dụng cho bộ lọc hiện tại.
+                                </div>
+                                <label th:each="ch : ${chapters}" class="chapter-option-row">
+                                    <span class="d-flex align-items-center gap-2">
+                                        <input class="form-check-input mt-0 chapter-checkbox"
+                                               type="checkbox"
+                                               name="chapterIds"
+                                               th:value="${ch.chapterId}"
+                                               th:attr="data-count=${ch.availableQuestionCount}"
+                                               th:checked="${practiceConfig.chapterIds != null and practiceConfig.chapterIds.contains(ch.chapterId)}">
+                                        <span class="small fw-medium text-dark"
+                                              th:text="'Chương ' + ${ch.chapterNumber} + ': ' + ${ch.chapterTitle}">Chương 1</span>
+                                    </span>
+                                    <span class="badge bg-light text-secondary border font-mono-num"
+                                          th:text="${ch.availableQuestionCount + ' câu'}">5 câu</span>
+                                </label>
+                            </div>
+                        </div>
+
+                        <div>
+                            <label for="sessionTitleInput" class="form-label small fw-semibold mb-1">Tiêu đề phiên luyện tập (tùy chọn)</label>
+                            <input type="text"
+                                   id="sessionTitleInput"
+                                   th:field="*{title}"
+                                   maxlength="200"
+                                   class="form-control"
+                                   placeholder="Ví dụ: Ôn tập Chương 1-2 trước kỳ thi giữa kỳ">
+                        </div>
+
+                        <div class="pt-2 border-top d-flex justify-content-end">
+                            <button type="submit" id="startPracticeBtn" class="btn btn-vermilion px-4">
+                                <i class="bi bi-play-fill" aria-hidden="true"></i>
+                                <span>Bắt đầu tự luyện tập</span>
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </section>
+        </div>
+
+        <!-- Right Column: Practice History -->
+        <div class="col-lg-5">
+            <section class="card overflow-hidden h-100">
+                <div class="card-header card-header-oep d-flex justify-content-between align-items-center">
+                    <div>
+                        <h2 class="h6 mb-0 fw-bold">Lịch sử tự luyện tập</h2>
+                        <small>Xem lại kết quả hoặc tiếp tục phiên đang làm dở</small>
+                    </div>
+                    <span class="font-mono-num small text-muted" th:text="${#lists.size(history) + ' lượt'}">0 lượt</span>
+                </div>
+
+                <div class="card-body p-0">
+                    <div th:if="${#lists.isEmpty(history)}" class="text-center py-5 px-3 text-muted">
+                        <i class="bi bi-journal-text fs-2 d-block mb-2" aria-hidden="true"></i>
+                        <div class="fw-semibold text-dark mb-1">Bạn chưa có phiên tự luyện tập nào</div>
+                        <p class="small mb-0">Cấu hình môn học ở cột bên trái để tạo bộ câu hỏi luyện tập đầu tiên.</p>
+                    </div>
+
+                    <div th:unless="${#lists.isEmpty(history)}" class="list-group list-group-flush">
+                        <div th:each="item : ${history}" class="list-group-item px-3 py-3">
+                            <div class="d-flex justify-content-between align-items-start gap-2 mb-1">
+                                <div>
+                                    <div class="d-flex flex-wrap align-items-center gap-2 mb-1">
+                                        <span class="font-mono-num small fw-bold px-2 py-0 border"
+                                              style="background-color: var(--bg-app); border-color: var(--border-color) !important;"
+                                              th:text="${item.subjectCode}">CS201</span>
+                                        <span th:if="${item.difficultyFilter != null}"
+                                              class="badge bg-light text-secondary border"
+                                              th:text="${item.difficultyFilter.displayName}">Trung bình</span>
+                                    </div>
+                                    <div class="fw-semibold small text-dark" th:text="${item.title}">Tự luyện</div>
+                                </div>
+
+                                <div class="text-end flex-shrink-0">
+                                    <span th:if="${item.status.name() == 'COMPLETED'}"
+                                          class="role-pill font-mono-num"
+                                          th:classappend="${item.score >= 5.0} ? 'role-pill-student' : 'role-pill-admin'"
+                                          th:text="${item.score + ' / 10'}">8.0 / 10</span>
+                                    <span th:if="${item.status.name() == 'IN_PROGRESS'}"
+                                          class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle">
+                                        Đang làm dở
+                                    </span>
+                                </div>
+                            </div>
+
+                            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mt-2">
+                                <small class="text-muted font-mono-num">
+                                    <span th:text="${#temporals.format(item.startedAt, 'dd/MM/yyyy HH:mm')}">01/01/2026</span>
+                                    &bull;
+                                    <span th:if="${item.status.name() == 'COMPLETED'}"
+                                          th:text="${item.correctCount + '/' + item.totalQuestions + ' câu đúng'}">8/10 câu đúng</span>
+                                    <span th:if="${item.status.name() == 'IN_PROGRESS'}"
+                                          th:text="${item.totalQuestions + ' câu hỏi'}">10 câu hỏi</span>
+                                </small>
+
+                                <a th:if="${item.status.name() == 'COMPLETED'}"
+                                   th:href="@{/student/practice/{id}/result(id=${item.sessionId})}"
+                                   class="btn btn-outline-primary btn-sm py-0 px-2">
+                                    <i class="bi bi-eye me-1" aria-hidden="true"></i>Xem kết quả
+                                </a>
+                                <a th:if="${item.status.name() == 'IN_PROGRESS'}"
+                                   th:href="@{/student/practice/{id}/take(id=${item.sessionId})}"
+                                   class="btn btn-vermilion btn-sm py-0 px-2">
+                                    <i class="bi bi-play-fill me-1" aria-hidden="true"></i>Tiếp tục
+                                </a>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+        </div>
+    </div>
+</div>
+
+<th:block id="pageScripts">
+    <script th:inline="javascript">
+        (function () {
+            const chaptersApiUrl = /*[[@{/student/practice/api/chapters}]]*/ '/student/practice/api/chapters';
+            const subjectSelect = document.getElementById('subjectSelect');
+            const difficultySelect = document.getElementById('difficultySelect');
+            const chaptersContainer = document.getElementById('chaptersContainer');
+            const availablePoolBadge = document.getElementById('availablePoolBadge');
+            const questionCountInput = document.getElementById('questionCountInput');
+            const dynamicWarningAlert = document.getElementById('dynamicWarningAlert');
+            const presetBtns = document.querySelectorAll('.preset-count-btn');
+
+            if (!subjectSelect || !chaptersContainer) return;
+
+            function updatePoolSummary() {
+                const checkboxes = chaptersContainer.querySelectorAll('.chapter-checkbox');
+                let totalAvailable = 0;
+                let anyChecked = false;
+                checkboxes.forEach(cb => {
+                    const count = parseInt(cb.getAttribute('data-count') || '0', 10);
+                    if (cb.checked) {
+                        anyChecked = true;
+                        totalAvailable += count;
+                    }
+                });
+                if (!anyChecked) {
+                    checkboxes.forEach(cb => {
+                        totalAvailable += parseInt(cb.getAttribute('data-count') || '0', 10);
+                    });
+                }
+                if (availablePoolBadge) {
+                    availablePoolBadge.textContent = totalAvailable + ' câu khả dụng';
+                }
+                if (dynamicWarningAlert) {
+                    const requested = parseInt(questionCountInput ? questionCountInput.value || '0' : '0', 10);
+                    if (totalAvailable === 0) {
+                        dynamicWarningAlert.textContent = 'Không có câu hỏi khả dụng cho bộ lọc hiện tại. Hãy chọn mức độ khác hoặc môn khác.';
+                        dynamicWarningAlert.classList.remove('d-none');
+                    } else if (requested > totalAvailable) {
+                        dynamicWarningAlert.textContent = 'Số câu yêu cầu (' + requested + ') đang vượt quá số câu khả dụng (' + totalAvailable + '). Vui lòng điều chỉnh lại.';
+                        dynamicWarningAlert.classList.remove('d-none');
+                    } else {
+                        dynamicWarningAlert.classList.add('d-none');
+                    }
+                }
+            }
+
+            function escapeHtml(str) {
+                const div = document.createElement('div');
+                div.textContent = str == null ? '' : String(str);
+                return div.innerHTML;
+            }
+
+            async function refreshChapters() {
+                const subjectId = subjectSelect.value;
+                if (!subjectId) return;
+                const difficulty = difficultySelect ? difficultySelect.value : '';
+                const params = new URLSearchParams({ subjectId: subjectId });
+                if (difficulty) {
+                    params.set('difficulty', difficulty);
+                }
+
+                try {
+                    const response = await fetch(chaptersApiUrl + '?' + params.toString(), {
+                        headers: { 'Accept': 'application/json' }
+                    });
+                    const data = await response.json();
+                    if (!response.ok) {
+                        chaptersContainer.innerHTML = '<div class="p-3 border text-center small text-danger bg-light">'
+                            + escapeHtml(data && data.message ? data.message : 'Không thể tải danh sách chương.')
+                            + '</div>';
+                        updatePoolSummary();
+                        return;
+                    }
+
+                    if (!Array.isArray(data) || data.length === 0) {
+                        chaptersContainer.innerHTML = '<div class="p-3 border text-center small text-muted bg-light">'
+                            + 'Không có chương khả dụng cho bộ lọc hiện tại.'
+                            + '</div>';
+                        updatePoolSummary();
+                        return;
+                    }
+
+                    chaptersContainer.innerHTML = data.map(ch => `
+                        <label class="chapter-option-row">
+                            <span class="d-flex align-items-center gap-2">
+                                <input class="form-check-input mt-0 chapter-checkbox"
+                                       type="checkbox"
+                                       name="chapterIds"
+                                       value="${escapeHtml(ch.chapterId)}"
+                                       data-count="${escapeHtml(ch.availableQuestionCount)}">
+                                <span class="small fw-medium text-dark">Chương ${escapeHtml(ch.chapterNumber)}: ${escapeHtml(ch.chapterTitle)}</span>
+                            </span>
+                            <span class="badge bg-light text-secondary border font-mono-num">${escapeHtml(ch.availableQuestionCount)} câu</span>
+                        </label>
+                    `).join('');
+                    bindChapterListeners();
+                    updatePoolSummary();
+                } catch (e) {
+                    console.error('Lỗi tải danh sách chương tự luyện:', e);
+                }
+            }
+
+            function bindChapterListeners() {
+                chaptersContainer.querySelectorAll('.chapter-checkbox').forEach(cb => {
+                    cb.addEventListener('change', updatePoolSummary);
+                });
+            }
+
+            window.toggleAllChapters = function (checked) {
+                chaptersContainer.querySelectorAll('.chapter-checkbox').forEach(cb => {
+                    cb.checked = checked;
+                });
+                updatePoolSummary();
+            };
+
+            presetBtns.forEach(btn => {
+                btn.addEventListener('click', function () {
+                    const count = this.getAttribute('data-count');
+                    if (questionCountInput) {
+                        questionCountInput.value = count;
+                    }
+                    presetBtns.forEach(b => b.classList.remove('active'));
+                    this.classList.add('active');
+                    updatePoolSummary();
+                });
+            });
+
+            if (questionCountInput) {
+                questionCountInput.addEventListener('input', function () {
+                    presetBtns.forEach(b => b.classList.toggle('active', b.getAttribute('data-count') === questionCountInput.value));
+                    updatePoolSummary();
+                });
+            }
+
+            subjectSelect.addEventListener('change', refreshChapters);
+            if (difficultySelect) {
+                difficultySelect.addEventListener('change', refreshChapters);
+            }
+
+            bindChapterListeners();
+            updatePoolSummary();
+        })();
+    </script>
+</th:block>
+</body>
+</html>

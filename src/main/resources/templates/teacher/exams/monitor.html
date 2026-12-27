@@ -1,0 +1,597 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{fragments/layout :: shell(${snapshot.examTitle + ' - Giám sát phòng thi'}, 'teacher-exams', 'Giám sát phòng thi trực tiếp', ~{::#pageContent}, ~{::#pageHead}, ~{::#pageScripts})}">
+<head>
+    <th:block id="pageHead">
+        <style>
+            .live-dot {
+                display: inline-block;
+                width: 8px;
+                height: 8px;
+                border-radius: 50%;
+                background-color: #16A34A;
+                margin-right: 6px;
+                animation: pulseDot 1.6s infinite ease-in-out;
+            }
+            .live-dot.paused {
+                background-color: #94A3B8;
+                animation: none;
+            }
+            @keyframes pulseDot {
+                0%, 100% { opacity: 1; transform: scale(1); }
+                50% { opacity: 0.4; transform: scale(1.25); }
+            }
+            .proctor-progress {
+                height: 6px;
+                background-color: #E2E8F0;
+                border-radius: 2px;
+                overflow: hidden;
+            }
+            .proctor-progress-bar {
+                height: 100%;
+                background-color: var(--ink-dark, #121417);
+                transition: width 0.25s ease;
+            }
+            .filter-pill-btn.active {
+                background-color: var(--ink-dark, #121417);
+                border-color: var(--ink-dark, #121417);
+                color: #FFFFFF;
+            }
+        </style>
+    </th:block>
+</head>
+<body>
+<div id="pageContent">
+    <nav aria-label="breadcrumb" class="mb-2">
+        <ol class="breadcrumb small mb-0">
+            <li class="breadcrumb-item"><a th:href="@{/teacher/exams}">Quản lý Đề thi</a></li>
+            <li class="breadcrumb-item"><a th:href="@{'/teacher/exams/' + ${snapshot.examId}}" th:text="${snapshot.examTitle}">Chi tiết đề</a></li>
+            <li class="breadcrumb-item active" aria-current="page">Giám sát phòng thi trực tiếp</li>
+        </ol>
+    </nav>
+
+    <!-- Editorial Header -->
+    <header class="editorial-page-head d-flex flex-wrap justify-content-between align-items-end gap-3">
+        <div>
+            <div class="editorial-kicker">
+                <span th:text="${snapshot.subjectCode + ' · ' + snapshot.subjectName}">CS201</span>
+                &bull; Thời lượng <span class="font-mono-num" th:text="${snapshot.durationMinutes + ' phút'}">45 phút</span>
+                &bull; <span class="font-mono-num" th:text="${snapshot.totalQuestions + ' câu'}">20 câu</span>
+            </div>
+            <h1 class="editorial-page-title" th:text="${'Giám sát phòng thi: ' + snapshot.examTitle}">Giám sát phòng thi</h1>
+            <p class="editorial-page-subtitle mb-0">
+                <span id="livePulseDot" class="live-dot"></span>
+                <span id="liveStatusLabel">Đang đồng bộ thời gian thực (5s/lần)</span>
+                &bull; Cập nhật lúc: <strong id="lastRefreshedText" class="font-mono-num" th:text="${snapshot.lastRefreshedAt}">--:--:--</strong>
+            </p>
+        </div>
+        <div class="d-flex flex-wrap gap-2">
+            <button type="button" id="toggleAutoRefreshBtn" class="btn btn-outline-ink btn-sm" onclick="toggleAutoRefresh()">
+                <i class="bi bi-pause-circle me-1"></i><span>Tạm dừng tự cập nhật</span>
+            </button>
+            <button type="button" id="forceSubmitExpiredBtn"
+                    class="btn btn-outline-danger btn-sm"
+                    th:classappend="${snapshot.expiredInProgressCount == 0} ? 'd-none'"
+                    onclick="forceSubmitAllExpired()">
+                <i class="bi bi-stopwatch me-1"></i>Thu bài quá giờ (<span id="expiredBtnCount" th:text="${snapshot.expiredInProgressCount}">0</span>)
+            </button>
+            <a th:href="@{'/teacher/exams/' + ${snapshot.examId} + '/results'}" class="btn btn-vermilion btn-sm fw-medium">
+                <i class="bi bi-graph-up me-1"></i> Kết quả &amp; Phổ điểm
+            </a>
+            <a th:href="@{'/teacher/exams/' + ${snapshot.examId}}" class="btn btn-outline-ink btn-sm">
+                <i class="bi bi-arrow-left me-1"></i> Chi tiết đề
+            </a>
+        </div>
+    </header>
+
+    <div id="proctorFeedbackBox" class="alert d-none alert-dismissible fade show mb-4" role="alert">
+        <span id="proctorFeedbackMsg"></span>
+        <button type="button" class="btn-close" onclick="document.getElementById('proctorFeedbackBox').classList.add('d-none')"></button>
+    </div>
+
+    <!-- KPI Ledger Strip -->
+    <section class="ledger-strip mb-4" aria-label="Tổng quan giám sát phòng thi">
+        <div class="ledger-cell">
+            <div class="ledger-cell-label">Đang làm bài</div>
+            <div id="kpiInProgress" class="ledger-cell-value font-mono-num text-primary" th:text="${snapshot.inProgressCount}">0</div>
+            <div class="ledger-cell-note">thí sinh đang mở phòng thi</div>
+        </div>
+        <div class="ledger-cell">
+            <div class="ledger-cell-label">Đã hoàn thành</div>
+            <div id="kpiCompleted" class="ledger-cell-value font-mono-num" style="color: #166534;" th:text="${snapshot.completedCount}">0</div>
+            <div class="ledger-cell-note">trên tổng <span id="kpiTotalAttempts" class="font-mono-num" th:text="${snapshot.totalAttempts}">0</span> lượt thi</div>
+        </div>
+        <div class="ledger-cell">
+            <div class="ledger-cell-label">Cảnh báo rời màn hình</div>
+            <div id="kpiFlagged" class="ledger-cell-value font-mono-num" style="color: #B93822;" th:text="${snapshot.flaggedStudentCount}">0</div>
+            <div class="ledger-cell-note">tổng <span id="kpiTotalViolations" class="font-mono-num" th:text="${snapshot.totalViolations}">0</span> lần ghi nhận</div>
+        </div>
+        <div class="ledger-cell">
+            <div class="ledger-cell-label">Quá giờ chưa chốt</div>
+            <div id="kpiExpired" class="ledger-cell-value font-mono-num text-warning" th:text="${snapshot.expiredInProgressCount}">0</div>
+            <div class="ledger-cell-note">lượt quá hạn đang chờ thu bài</div>
+        </div>
+    </section>
+
+    <!-- Filter & Live Table Card -->
+    <section class="card overflow-hidden">
+        <div class="card-header card-header-oep d-flex flex-wrap justify-content-between align-items-center gap-3">
+            <div class="d-flex flex-wrap gap-1" role="group" aria-label="Lọc trạng thái thí sinh">
+                <button type="button" class="btn btn-outline-secondary btn-sm filter-pill-btn" data-filter="ALL" onclick="setStatusFilter('ALL')">Tất cả</button>
+                <button type="button" class="btn btn-outline-secondary btn-sm filter-pill-btn" data-filter="IN_PROGRESS" onclick="setStatusFilter('IN_PROGRESS')">Đang thi</button>
+                <button type="button" class="btn btn-outline-secondary btn-sm filter-pill-btn" data-filter="FLAGGED" onclick="setStatusFilter('FLAGGED')">Có vi phạm</button>
+                <button type="button" class="btn btn-outline-secondary btn-sm filter-pill-btn" data-filter="COMPLETED" onclick="setStatusFilter('COMPLETED')">Đã xong</button>
+            </div>
+
+            <div class="d-flex flex-wrap align-items-center gap-2">
+                <input type="text" id="proctorSearchInput" class="form-control form-control-sm" style="width: 240px;"
+                       placeholder="Tìm họ tên, tài khoản, mã đề..." th:value="${searchStudent}">
+                <button type="button" class="btn btn-outline-ink btn-sm" onclick="fetchSnapshot()">
+                    <i class="bi bi-arrow-clockwise me-1"></i> Làm mới
+                </button>
+            </div>
+        </div>
+
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead>
+                <tr>
+                    <th class="ps-3" style="width: 48px;">#</th>
+                    <th>Thí sinh</th>
+                    <th>Mã đề</th>
+                    <th>Trạng thái</th>
+                    <th style="min-width: 150px;">Tiến độ trả lời</th>
+                    <th>Còn lại / Điểm</th>
+                    <th>Cảnh báo rời màn hình</th>
+                    <th class="text-end pe-3">Thao tác giám thị</th>
+                </tr>
+                </thead>
+                <tbody id="proctorTableBody">
+                <tr>
+                    <td colspan="8" class="text-center py-5 text-muted">Đang tải danh sách thí sinh...</td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+    </section>
+
+    <!-- Modal: Chi tiết nhật ký vi phạm -->
+    <div class="modal fade" id="violationDetailModal" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-lg modal-dialog-scrollable modal-dialog-centered">
+            <div class="modal-content" style="border-radius: 2px;">
+                <div class="modal-header bg-light">
+                    <div>
+                        <h6 class="modal-title fw-bold mb-0">Nhật ký giám sát phòng thi</h6>
+                        <small id="violationModalSubtitle" class="text-muted"></small>
+                    </div>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button>
+                </div>
+                <div class="modal-body p-0">
+                    <div class="table-responsive">
+                        <table class="table table-sm align-middle mb-0">
+                            <thead class="table-light">
+                            <tr>
+                                <th class="ps-3">Thời điểm</th>
+                                <th>Loại sự kiện</th>
+                                <th class="pe-3">Chi tiết</th>
+                            </tr>
+                            </thead>
+                            <tbody id="violationLogBody"></tbody>
+                        </table>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Đóng</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal: Xác nhận thu bài cưỡng bức -->
+    <div class="modal fade" id="forceSubmitModal" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content" style="border-radius: 2px;">
+                <div class="modal-header border-bottom">
+                    <h6 class="modal-title fw-bold text-danger">
+                        <i class="bi bi-stop-circle-fill me-2"></i>Xác nhận thu bài cưỡng bức
+                    </h6>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button>
+                </div>
+                <div class="modal-body">
+                    <p class="small mb-2">
+                        Bạn chuẩn bị thu bài ngay lập tức đối với thí sinh: <strong id="forceStudentName">—</strong>.
+                    </p>
+                    <p class="small text-muted mb-3">
+                        Hệ thống sẽ tự động chấm toàn bộ đáp án thí sinh đã lưu, chuyển trạng thái sang kết thúc (`TIMEOUT`), ghi nhận nhật ký và đẩy thí sinh ra khỏi phòng thi.
+                    </p>
+                    <div>
+                        <label for="forceReasonInput" class="form-label small fw-semibold">Lý do thu bài (lưu nhật ký audit)</label>
+                        <input type="text" id="forceReasonInput" class="form-control form-control-sm"
+                               maxlength="300" value="Giám thị thu bài cưỡng bức tại phòng giám sát trực tuyến">
+                    </div>
+                </div>
+                <div class="modal-footer bg-light">
+                    <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Hủy bỏ</button>
+                    <button type="button" id="confirmForceSubmitBtn" class="btn btn-danger btn-sm" onclick="submitForceClose()">
+                        <i class="bi bi-check2-circle me-1"></i> Thu bài &amp; Chấm điểm ngay
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<th:block id="pageScripts">
+    <script th:inline="javascript">
+        const examId = /*[[${snapshot.examId}]]*/ 0;
+        let currentFilter = /*[[${statusFilter}]]*/ 'ALL';
+        let currentAttempts = /*[[${snapshot.attempts}]]*/ [];
+        const initialSnapshot = /*[[${snapshot}]]*/ {};
+        const csrfToken = document.querySelector('meta[name="_csrf"]')?.getAttribute('content');
+        const csrfHeader = document.querySelector('meta[name="_csrf_header"]')?.getAttribute('content');
+
+        let autoRefreshEnabled = true;
+        let pollTimer = null;
+        let countdownTimer = null;
+        let pendingForceAttemptId = null;
+
+        document.addEventListener('DOMContentLoaded', function() {
+            highlightFilterButton(currentFilter || 'ALL');
+            renderSnapshot(initialSnapshot);
+            startTimers();
+
+            const searchInput = document.getElementById('proctorSearchInput');
+            if (searchInput) {
+                let debounce = null;
+                searchInput.addEventListener('input', function() {
+                    clearTimeout(debounce);
+                    debounce = setTimeout(fetchSnapshot, 300);
+                });
+            }
+        });
+
+        function startTimers() {
+            clearInterval(pollTimer);
+            clearInterval(countdownTimer);
+            pollTimer = setInterval(function() {
+                if (autoRefreshEnabled) {
+                    fetchSnapshot();
+                }
+            }, 5000);
+            countdownTimer = setInterval(tickRemainingCountdowns, 1000);
+        }
+
+        function tickRemainingCountdowns() {
+            document.querySelectorAll('[data-live-remaining]').forEach(el => {
+                let sec = parseInt(el.getAttribute('data-live-remaining'), 10);
+                if (!Number.isNaN(sec) && sec > 0) {
+                    sec -= 1;
+                    el.setAttribute('data-live-remaining', String(sec));
+                    el.textContent = formatDuration(sec);
+                }
+            });
+        }
+
+        function toggleAutoRefresh() {
+            autoRefreshEnabled = !autoRefreshEnabled;
+            const btn = document.getElementById('toggleAutoRefreshBtn');
+            const dot = document.getElementById('livePulseDot');
+            const label = document.getElementById('liveStatusLabel');
+            if (autoRefreshEnabled) {
+                btn.innerHTML = '<i class="bi bi-pause-circle me-1"></i><span>Tạm dừng tự cập nhật</span>';
+                dot.classList.remove('paused');
+                label.textContent = 'Đang đồng bộ thời gian thực (5s/lần)';
+                fetchSnapshot();
+            } else {
+                btn.innerHTML = '<i class="bi bi-play-circle me-1"></i><span>Bật tự cập nhật</span>';
+                dot.classList.add('paused');
+                label.textContent = 'Đã tạm dừng đồng bộ tự động';
+            }
+        }
+
+        function setStatusFilter(filter) {
+            currentFilter = filter;
+            highlightFilterButton(filter);
+            fetchSnapshot();
+        }
+
+        function highlightFilterButton(filter) {
+            document.querySelectorAll('.filter-pill-btn').forEach(btn => {
+                btn.classList.toggle('active', btn.getAttribute('data-filter') === filter);
+            });
+        }
+
+        async function fetchSnapshot() {
+            const kw = encodeURIComponent(document.getElementById('proctorSearchInput')?.value || '');
+            const flt = encodeURIComponent(currentFilter || 'ALL');
+            try {
+                const res = await fetch(`/api/teacher/exams/${examId}/proctoring?statusFilter=${flt}&searchStudent=${kw}`);
+                if (!res.ok) return;
+                const data = await res.json();
+                renderSnapshot(data);
+            } catch (e) {
+                console.warn('Lỗi cập nhật phòng giám sát:', e);
+            }
+        }
+
+        function renderSnapshot(data) {
+            if (!data) return;
+            currentAttempts = Array.isArray(data.attempts) ? data.attempts : [];
+
+            document.getElementById('kpiInProgress').textContent = data.inProgressCount ?? 0;
+            document.getElementById('kpiCompleted').textContent = data.completedCount ?? 0;
+            document.getElementById('kpiTotalAttempts').textContent = data.totalAttempts ?? 0;
+            document.getElementById('kpiFlagged').textContent = data.flaggedStudentCount ?? 0;
+            document.getElementById('kpiTotalViolations').textContent = data.totalViolations ?? 0;
+            document.getElementById('kpiExpired').textContent = data.expiredInProgressCount ?? 0;
+            if (data.lastRefreshedAt) {
+                document.getElementById('lastRefreshedText').textContent = data.lastRefreshedAt;
+            }
+
+            const expBtn = document.getElementById('forceSubmitExpiredBtn');
+            const expCount = data.expiredInProgressCount ?? 0;
+            document.getElementById('expiredBtnCount').textContent = expCount;
+            expBtn.classList.toggle('d-none', expCount === 0);
+
+            const tbody = document.getElementById('proctorTableBody');
+            tbody.innerHTML = '';
+
+            if (currentAttempts.length === 0) {
+                const tr = document.createElement('tr');
+                const td = document.createElement('td');
+                td.colSpan = 8;
+                td.className = 'text-center py-5 text-muted';
+                td.textContent = 'Chưa có thí sinh nào phù hợp với bộ lọc hiện tại.';
+                tr.appendChild(td);
+                tbody.appendChild(tr);
+                return;
+            }
+
+            currentAttempts.forEach((item, index) => {
+                const tr = document.createElement('tr');
+
+                // #
+                const tdIdx = document.createElement('td');
+                tdIdx.className = 'ps-3 small text-muted font-mono-num';
+                tdIdx.textContent = String(index + 1);
+                tr.appendChild(tdIdx);
+
+                // Thí sinh
+                const tdStudent = document.createElement('td');
+                const nameDiv = document.createElement('div');
+                nameDiv.className = 'fw-semibold text-dark';
+                nameDiv.textContent = item.studentFullName || '—';
+                const subDiv = document.createElement('small');
+                subDiv.className = 'text-muted';
+                subDiv.textContent = `@${item.studentUsername || ''}` + (item.studentEmail ? ` · ${item.studentEmail}` : '');
+                tdStudent.appendChild(nameDiv);
+                tdStudent.appendChild(subDiv);
+                tr.appendChild(tdStudent);
+
+                // Mã đề
+                const tdVar = document.createElement('td');
+                const varBadge = document.createElement('span');
+                varBadge.className = item.variantCode
+                    ? 'badge bg-dark text-white font-mono-num'
+                    : 'badge bg-light text-secondary border';
+                varBadge.textContent = item.variantCode || 'Chuẩn';
+                tdVar.appendChild(varBadge);
+                tr.appendChild(tdVar);
+
+                // Trạng thái
+                const tdStatus = document.createElement('td');
+                const statusBadge = document.createElement('span');
+                if (item.status === 'IN_PROGRESS') {
+                    statusBadge.className = item.expired
+                        ? 'badge bg-warning-subtle text-warning border border-warning-subtle'
+                        : 'badge bg-primary-subtle text-primary border border-primary-subtle';
+                    statusBadge.textContent = item.expired ? 'Quá giờ (chờ thu)' : 'Đang thi';
+                } else if (item.status === 'SUBMITTED') {
+                    statusBadge.className = 'badge bg-success-subtle text-success border border-success-subtle';
+                    statusBadge.textContent = 'Đã nộp bài';
+                } else {
+                    statusBadge.className = 'badge bg-danger-subtle text-danger border border-danger-subtle';
+                    statusBadge.textContent = 'Hết giờ / Thu bài';
+                }
+                tdStatus.appendChild(statusBadge);
+                tr.appendChild(tdStatus);
+
+                // Tiến độ
+                const tdProg = document.createElement('td');
+                const totalQ = item.totalQuestions || 0;
+                const answeredQ = item.answeredCount || 0;
+                const pct = totalQ > 0 ? Math.min(100, Math.round((answeredQ * 100) / totalQ)) : 0;
+                const progText = document.createElement('div');
+                progText.className = 'small font-mono-num mb-1';
+                progText.textContent = `${answeredQ}/${totalQ} câu (${pct}%)`;
+                const progWrap = document.createElement('div');
+                progWrap.className = 'proctor-progress';
+                const progBar = document.createElement('div');
+                progBar.className = 'proctor-progress-bar';
+                progBar.style.width = `${pct}%`;
+                progWrap.appendChild(progBar);
+                tdProg.appendChild(progText);
+                tdProg.appendChild(progWrap);
+                tr.appendChild(tdProg);
+
+                // Còn lại / Điểm
+                const tdTime = document.createElement('td');
+                tdTime.className = 'font-mono-num small';
+                if (item.status === 'IN_PROGRESS') {
+                    const spanTimer = document.createElement('span');
+                    spanTimer.className = item.expired ? 'text-danger fw-bold' : 'text-dark fw-semibold';
+                    spanTimer.setAttribute('data-live-remaining', String(item.remainingSeconds || 0));
+                    spanTimer.textContent = item.expired ? '00:00' : formatDuration(item.remainingSeconds || 0);
+                    tdTime.appendChild(spanTimer);
+                } else {
+                    const scoreSpan = document.createElement('span');
+                    scoreSpan.className = 'fw-bold text-dark';
+                    scoreSpan.textContent = (item.totalScore != null ? item.totalScore.toFixed(2) : '0.00') + ' đ';
+                    tdTime.appendChild(scoreSpan);
+                }
+                tr.appendChild(tdTime);
+
+                // Vi phạm
+                const tdViol = document.createElement('td');
+                const vCount = item.violationCount || 0;
+                if (vCount > 0 || (item.recentViolations && item.recentViolations.length > 0)) {
+                    const vBtn = document.createElement('button');
+                    vBtn.type = 'button';
+                    vBtn.className = vCount >= 3 ? 'btn btn-danger btn-sm font-mono-num' : 'btn btn-outline-warning btn-sm font-mono-num text-dark';
+                    vBtn.textContent = `${vCount} cảnh báo`;
+                    vBtn.addEventListener('click', () => openViolationModal(item));
+                    tdViol.appendChild(vBtn);
+                } else {
+                    const cleanSpan = document.createElement('span');
+                    cleanSpan.className = 'badge bg-light text-muted border';
+                    cleanSpan.textContent = '0';
+                    tdViol.appendChild(cleanSpan);
+                }
+                tr.appendChild(tdViol);
+
+                // Thao tác
+                const tdAction = document.createElement('td');
+                tdAction.className = 'text-end pe-3';
+                if (item.status === 'IN_PROGRESS') {
+                    const forceBtn = document.createElement('button');
+                    forceBtn.type = 'button';
+                    forceBtn.className = 'btn btn-outline-danger btn-sm';
+                    forceBtn.innerHTML = '<i class="bi bi-stop-circle me-1"></i>Thu bài ngay';
+                    forceBtn.addEventListener('click', () => openForceSubmitModal(item));
+                    tdAction.appendChild(forceBtn);
+                } else {
+                    const viewLink = document.createElement('a');
+                    viewLink.href = `/teacher/exams/${examId}/attempts/${item.attemptId}`;
+                    viewLink.className = 'btn btn-outline-ink btn-sm';
+                    viewLink.innerHTML = '<i class="bi bi-eye me-1"></i>Xem bài làm';
+                    tdAction.appendChild(viewLink);
+                }
+                tr.appendChild(tdAction);
+
+                tbody.appendChild(tr);
+            });
+        }
+
+        function openViolationModal(item) {
+            document.getElementById('violationModalSubtitle').textContent =
+                `${item.studentFullName} (@${item.studentUsername}) — Tổng ${item.violationCount || 0} lần`;
+            const body = document.getElementById('violationLogBody');
+            body.innerHTML = '';
+
+            const logs = Array.isArray(item.recentViolations) ? item.recentViolations : [];
+            if (logs.length === 0) {
+                const tr = document.createElement('tr');
+                const td = document.createElement('td');
+                td.colSpan = 3;
+                td.className = 'text-center py-4 text-muted';
+                td.textContent = 'Chưa có chi tiết nhật ký sự kiện.';
+                tr.appendChild(td);
+                body.appendChild(tr);
+            } else {
+                logs.forEach(logItem => {
+                    const tr = document.createElement('tr');
+                    const tdTime = document.createElement('td');
+                    tdTime.className = 'ps-3 font-mono-num small';
+                    tdTime.textContent = formatDateTime(logItem.occurredAt);
+
+                    const tdType = document.createElement('td');
+                    const badge = document.createElement('span');
+                    badge.className = logItem.violationType === 'TEACHER_FORCE_SUBMIT'
+                        ? 'badge bg-danger text-white'
+                        : 'badge bg-warning-subtle text-dark border border-warning';
+                    badge.textContent = logItem.violationType || 'UNKNOWN';
+                    tdType.appendChild(badge);
+
+                    const tdDetail = document.createElement('td');
+                    tdDetail.className = 'pe-3 small text-muted';
+                    tdDetail.textContent = logItem.details || '—';
+
+                    tr.appendChild(tdTime);
+                    tr.appendChild(tdType);
+                    tr.appendChild(tdDetail);
+                    body.appendChild(tr);
+                });
+            }
+            bootstrap.Modal.getOrCreateInstance(document.getElementById('violationDetailModal')).show();
+        }
+
+        function openForceSubmitModal(item) {
+            pendingForceAttemptId = item.attemptId;
+            document.getElementById('forceStudentName').textContent = `${item.studentFullName} (@${item.studentUsername})`;
+            bootstrap.Modal.getOrCreateInstance(document.getElementById('forceSubmitModal')).show();
+        }
+
+        async function submitForceClose() {
+            if (!pendingForceAttemptId) return;
+            const btn = document.getElementById('confirmForceSubmitBtn');
+            btn.disabled = true;
+            const reason = document.getElementById('forceReasonInput')?.value || '';
+
+            try {
+                const headers = { 'Content-Type': 'application/json' };
+                if (csrfToken && csrfHeader) headers[csrfHeader] = csrfToken;
+
+                const res = await fetch(`/api/teacher/exams/${examId}/proctoring/attempts/${pendingForceAttemptId}/force-submit`, {
+                    method: 'POST',
+                    headers: headers,
+                    body: JSON.stringify({ reason: reason })
+                });
+                const data = await res.json();
+                bootstrap.Modal.getInstance(document.getElementById('forceSubmitModal'))?.hide();
+                showFeedback(data.success, data.message || 'Thao tác hoàn tất.');
+                fetchSnapshot();
+            } catch (e) {
+                showFeedback(false, 'Lỗi kết nối khi thực hiện thu bài.');
+            } finally {
+                btn.disabled = false;
+                pendingForceAttemptId = null;
+            }
+        }
+
+        async function forceSubmitAllExpired() {
+            if (!confirm('Xác nhận thu bài và chấm điểm toàn bộ các lượt thi đã quá giờ?')) return;
+            try {
+                const headers = { 'Content-Type': 'application/json' };
+                if (csrfToken && csrfHeader) headers[csrfHeader] = csrfToken;
+
+                const res = await fetch(`/api/teacher/exams/${examId}/proctoring/force-submit-expired`, {
+                    method: 'POST',
+                    headers: headers
+                });
+                const data = await res.json();
+                showFeedback(data.success, data.message || 'Đã xử lý.');
+                fetchSnapshot();
+            } catch (e) {
+                showFeedback(false, 'Không thể thu bài hàng loạt lúc này.');
+            }
+        }
+
+        function showFeedback(isSuccess, message) {
+            const box = document.getElementById('proctorFeedbackBox');
+            const msg = document.getElementById('proctorFeedbackMsg');
+            box.className = `alert alert-dismissible fade show mb-4 ${isSuccess ? 'alert-success' : 'alert-danger'}`;
+            msg.textContent = message;
+            box.classList.remove('d-none');
+        }
+
+        function formatDuration(sec) {
+            const s = Math.max(0, Math.floor(sec));
+            const h = Math.floor(s / 3600);
+            const m = Math.floor((s % 3600) / 60);
+            const rem = s % 60;
+            if (h > 0) {
+                return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:${String(rem).padStart(2, '0')}`;
+            }
+            return `${String(m).padStart(2, '0')}:${String(rem).padStart(2, '0')}`;
+        }
+
+        function formatDateTime(iso) {
+            if (!iso) return '—';
+            const d = new Date(iso);
+            if (Number.isNaN(d.getTime())) return String(iso);
+            return d.toLocaleString('vi-VN', { hour12: false });
+        }
+    </script>
+</th:block>
+</body>
+</html>

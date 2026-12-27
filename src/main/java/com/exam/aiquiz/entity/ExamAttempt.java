@@ -15,6 +15,7 @@ import java.util.List;
     @Index(name = "idx_attempt_exam", columnList = "exam_id"),
     @Index(name = "idx_attempt_student", columnList = "student_id"),
     @Index(name = "idx_attempt_exam_student", columnList = "exam_id, student_id"),
+    @Index(name = "idx_attempt_variant", columnList = "variant_id"),
     @Index(name = "idx_attempt_status", columnList = "status")
 })
 @Getter
@@ -22,7 +23,7 @@ import java.util.List;
 @NoArgsConstructor
 @AllArgsConstructor
 @Builder
-@ToString(exclude = {"exam", "student", "answers"})
+@ToString(exclude = {"exam", "variant", "student", "answers"})
 public class ExamAttempt {
 
     @Id
@@ -32,6 +33,10 @@ public class ExamAttempt {
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "exam_id", nullable = false)
     private Exam exam;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "variant_id")
+    private ExamVariant variant;
 
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "student_id", nullable = false)

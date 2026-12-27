@@ -13,6 +13,7 @@ import java.time.LocalDateTime;
 public class TeacherAttemptItemDTO {
     private int stt;
     private Long attemptId;
+    private String variantCode;
     private Long studentId;
     private String studentFullName;
     private String studentUsername;

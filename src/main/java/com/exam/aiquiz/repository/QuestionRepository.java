@@ -1,6 +1,7 @@
 package com.exam.aiquiz.repository;
 
 import com.exam.aiquiz.entity.Question;
+import com.exam.aiquiz.entity.Subject;
 import com.exam.aiquiz.enums.DifficultyLevel;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -27,6 +28,8 @@ public interface QuestionRepository extends JpaRepository<Question, Long>, JpaSp
     long countByCreatedBy_Id(Long teacherId);
     long countByCreatedBy_IdAndIsActiveTrue(Long teacherId);
     long countByCreatedBy_IdAndIsAiGeneratedTrue(Long teacherId);
+    long countByCreatedBy_IdAndIsSharedTrue(Long teacherId);
+    long countByIsSharedTrueAndIsActiveTrue();
     long countByIsAiGeneratedTrue();
     long countByChapter_IdAndDifficultyLevelAndIsActiveTrue(Long chapterId, DifficultyLevel difficultyLevel);
     long countBySubject_IdAndDifficultyLevelAndIsActiveTrue(Long subjectId, DifficultyLevel difficultyLevel);
@@ -40,4 +43,13 @@ public interface QuestionRepository extends JpaRepository<Question, Long>, JpaSp
     List<Question> findRandomByChapterAndDifficulty(@Param("chapterId") Long chapterId,
                                                     @Param("level") DifficultyLevel level,
                                                     Pageable pageable);
+
+    @Query("SELECT q FROM Question q WHERE q.isShared = true AND q.isActive = true ORDER BY q.createdAt DESC")
+    List<Question> findAllSharedActiveQuestions();
+
+    @Query("SELECT DISTINCT s FROM Question q JOIN q.subject s WHERE q.isShared = true AND q.isActive = true ORDER BY s.subjectName ASC")
+    List<Subject> findDistinctSubjectsWithSharedActiveQuestions();
+
+    @Query("SELECT q FROM Question q WHERE q.isActive = true AND (q.subject.id = :subjectId OR q.isShared = true) ORDER BY q.createdAt DESC")
+    List<Question> findReusableQuestionsForExam(@Param("subjectId") Long subjectId);
 }

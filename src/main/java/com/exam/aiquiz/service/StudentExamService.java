@@ -15,7 +15,11 @@ public interface StudentExamService {
 
     AutoSaveResponseDTO saveAnswer(Long attemptId, AutoSaveAnswerRequestDTO request, Long studentId);
 
+    AttemptStatusResponseDTO getAttemptStatus(Long attemptId, Long studentId);
+
     ViolationReportResponseDTO recordViolation(Long attemptId, ViolationReportRequestDTO request, Long studentId);
+
+    ProctorForceSubmitResultDTO forceFinalizeAttempt(Long examId, Long attemptId, String reason);
 
     boolean hasActiveInProgressAttempt(Long studentId);
 

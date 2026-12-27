@@ -93,16 +93,46 @@
         </div>
     </div>
 
+    <!-- Scope Tabs: Kho của tôi vs Kho dùng chung -->
+    <ul class="nav nav-tabs mb-3">
+        <li class="nav-item">
+            <a class="nav-link fw-semibold"
+               th:classappend="${!isSharedScope} ? 'active' : ''"
+               th:href="@{/teacher/questions(bankScope='MINE')}">
+                <i class="bi bi-folder2-open me-1"></i> Kho của tôi
+                <span class="badge bg-secondary-subtle text-dark border ms-1"
+                      th:text="${questionStats != null ? questionStats.totalQuestions : 0}">0</span>
+            </a>
+        </li>
+        <li class="nav-item">
+            <a class="nav-link fw-semibold"
+               th:classappend="${isSharedScope} ? 'active' : ''"
+               th:href="@{/teacher/questions(bankScope='SHARED')}">
+                <i class="bi bi-share me-1"></i> Kho dùng chung
+                <span class="badge bg-primary-subtle text-primary border border-primary-subtle ms-1"
+                      th:text="${questionStats != null ? questionStats.sharedBankQuestions : 0}">0</span>
+            </a>
+        </li>
+    </ul>
+
     <!-- Multi-Column Filter Bar (Single Row) + Action Buttons Row -->
     <div class="card mb-4">
         <div class="card-body p-3">
             <form th:action="@{/teacher/questions}" method="get" id="filterForm">
+                <input type="hidden" name="bankScope" th:value="${filter.bankScope}">
                 <div class="row g-2 mb-3">
                     <div class="col-md-4 col-lg-2">
                         <label class="form-label small fw-medium text-muted mb-1">Môn học</label>
                         <select class="form-select form-select-sm" name="subjectId" id="filterSubjectSelect">
                             <option value="">Tất cả môn học</option>
-                            <option th:each="sub : ${subjects}"
+                            <option th:if="${!isSharedScope}"
+                                    th:each="sub : ${subjects}"
+                                    th:value="${sub.id}"
+                                    th:text="${sub.subjectCode + ' - ' + sub.subjectName}"
+                                    th:selected="${filter.subjectId != null && filter.subjectId == sub.id}">
+                            </option>
+                            <option th:if="${isSharedScope}"
+                                    th:each="sub : ${sharedSubjects}"
                                     th:value="${sub.id}"
                                     th:text="${sub.subjectCode + ' - ' + sub.subjectName}"
                                     th:selected="${filter.subjectId != null && filter.subjectId == sub.id}">
@@ -110,7 +140,7 @@
                         </select>
                     </div>
 
-                    <div class="col-md-4 col-lg-2">
+                    <div class="col-md-4 col-lg-2" th:if="${!isSharedScope}">
                         <label class="form-label small fw-medium text-muted mb-1">Chương</label>
                         <select class="form-select form-select-sm" name="chapterId" id="filterChapterSelect">
                             <option value="">Tất cả chương</option>
@@ -147,6 +177,24 @@
                     </div>
 
                     <div class="col-md-4 col-lg-2">
+                        <label class="form-label small fw-medium text-muted mb-1">Nguồn câu hỏi</label>
+                        <select class="form-select form-select-sm" name="isAiGenerated">
+                            <option value="">Tất cả nguồn</option>
+                            <option value="true" th:selected="${filter.isAiGenerated != null && filter.isAiGenerated}">Do AI tạo</option>
+                            <option value="false" th:selected="${filter.isAiGenerated != null && !filter.isAiGenerated}">Tự biên soạn</option>
+                        </select>
+                    </div>
+
+                    <div class="col-md-4 col-lg-2" th:if="${!isSharedScope}">
+                        <label class="form-label small fw-medium text-muted mb-1">Chia sẻ</label>
+                        <select class="form-select form-select-sm" name="isShared">
+                            <option value="">Tất cả</option>
+                            <option value="true" th:selected="${filter.isShared != null && filter.isShared}">Dùng chung</option>
+                            <option value="false" th:selected="${filter.isShared != null && !filter.isShared}">Riêng tư</option>
+                        </select>
+                    </div>
+
+                    <div class="col-md-4 col-lg-2" th:if="${!isSharedScope}">
                         <label class="form-label small fw-medium text-muted mb-1">Trạng thái</label>
                         <select class="form-select form-select-sm" name="isActive">
                             <option value="">Tất cả</option>
@@ -155,10 +203,10 @@
                         </select>
                     </div>
 
-                    <div class="col-md-4 col-lg-2">
+                    <div class="col-md-6" th:classappend="${isSharedScope} ? 'col-lg-4' : 'col-lg-10'">
                         <label class="form-label small fw-medium text-muted mb-1">Từ khóa</label>
                         <input type="text" class="form-control form-control-sm" name="keyword" th:value="${filter.keyword}"
-                               placeholder="Tìm nội dung...">
+                               placeholder="Tìm kiếm theo nội dung câu hỏi...">
                     </div>
                 </div>
 
@@ -176,7 +224,7 @@
                         <button type="submit" class="btn btn-primary btn-sm px-3">
                             <i class="bi bi-funnel me-1"></i> Lọc
                         </button>
-                        <a th:href="@{/teacher/questions}" class="btn btn-outline-secondary btn-sm px-3">
+                        <a th:href="@{/teacher/questions(bankScope=${filter.bankScope})}" class="btn btn-outline-secondary btn-sm px-3">
                             <i class="bi bi-arrow-counterclockwise me-1"></i> Đặt lại
                         </a>
                     </div>
@@ -229,6 +277,9 @@
                         <td>
                             <div class="question-content-preview fw-medium text-dark" th:title="${q.content}">
                                 <span th:if="${q.aiGenerated}" class="badge bg-info-subtle text-info border border-info-subtle me-1 small">AI</span>
+                                <span th:if="${q.shared}" class="badge bg-primary-subtle text-primary border border-primary-subtle me-1 small">
+                                    <i class="bi bi-share me-1"></i>Dùng chung
+                                </span>
                                 <a th:href="@{/teacher/questions/{id}(id=${q.id})}"
                                    class="text-decoration-none text-dark"
                                    th:text="${q.content}">
@@ -237,6 +288,9 @@
                             </div>
                             <small class="text-muted">
                                 <i class="bi bi-list-check me-1"></i><span th:text="${q.optionCount + ' phương án'}">4 phương án</span>
+                                <span th:if="${isSharedScope || !q.owner}" class="ms-2">
+                                    &bull; Tác giả: <strong class="text-dark" th:text="${q.creatorName}">Giảng viên</strong>
+                                </span>
                             </small>
                         </td>
 
@@ -258,7 +312,7 @@
                         </td>
 
                         <td class="text-center">
-                            <form th:action="@{/teacher/questions/{id}/toggle-status(id=${q.id})}" method="post" class="d-inline m-0">
+                            <form th:if="${q.canManageStatus}" th:action="@{/teacher/questions/{id}/toggle-status(id=${q.id})}" method="post" class="d-inline m-0">
                                 <button type="submit" class="btn btn-sm p-0 border-0 bg-transparent"
                                         data-bs-toggle="tooltip"
                                         th:title="${q.active ? 'Bấm để ngừng kích hoạt' : 'Bấm để kích hoạt lại'}">
@@ -266,6 +320,9 @@
                                     <span th:if="${!q.active}" class="badge bg-secondary-subtle text-secondary border">Ngừng</span>
                                 </button>
                             </form>
+                            <span th:if="${!q.canManageStatus}" class="badge bg-success-subtle text-success border border-success-subtle">
+                                Hoạt động
+                            </span>
                         </td>
 
                         <td class="text-end pe-4">
@@ -277,45 +334,66 @@
                                     <i class="bi bi-eye"></i>
                                 </a>
 
-                                <a th:if="${q.canEdit}"
-                                   th:href="@{/teacher/questions/{id}/edit(id=${q.id})}"
-                                   class="btn btn-outline-primary btn-icon"
-                                   data-bs-toggle="tooltip"
-                                   title="Chỉnh sửa câu hỏi">
-                                    <i class="bi bi-pencil"></i>
-                                </a>
-                                <button th:if="${!q.canEdit}" type="button"
-                                        class="btn btn-outline-secondary btn-icon"
-                                        data-bs-toggle="tooltip"
-                                        disabled
-                                        title="Đã khóa sửa do nằm trong đề thi đã phát hành">
-                                    <i class="bi bi-lock"></i>
-                                </button>
-
-                                <form th:action="@{/teacher/questions/{id}/clone(id=${q.id})}" method="post" class="d-inline m-0">
-                                    <button type="submit"
+                                <th:block th:if="${q.owner}">
+                                    <a th:if="${q.canEdit}"
+                                       th:href="@{/teacher/questions/{id}/edit(id=${q.id})}"
+                                       class="btn btn-outline-primary btn-icon"
+                                       data-bs-toggle="tooltip"
+                                       title="Chỉnh sửa câu hỏi">
+                                        <i class="bi bi-pencil"></i>
+                                    </a>
+                                    <button th:if="${!q.canEdit}" type="button"
                                             class="btn btn-outline-secondary btn-icon"
                                             data-bs-toggle="tooltip"
-                                            title="Nhân bản câu hỏi">
-                                        <i class="bi bi-copy"></i>
+                                            disabled
+                                            title="Đã khóa sửa do nằm trong đề thi đã phát hành">
+                                        <i class="bi bi-lock"></i>
                                     </button>
-                                </form>
 
-                                <button th:if="${q.canDelete}" type="button"
-                                        class="btn btn-outline-danger btn-icon"
-                                        data-bs-toggle="tooltip"
+                                    <form th:action="@{/teacher/questions/{id}/toggle-share(id=${q.id})}" method="post" class="d-inline m-0">
+                                        <button type="submit"
+                                                class="btn btn-icon"
+                                                th:classappend="${q.shared} ? 'btn-outline-primary' : 'btn-outline-secondary'"
+                                                data-bs-toggle="tooltip"
+                                                th:title="${q.shared ? 'Đang chia sẻ (Bấm để tắt)' : 'Chia sẻ vào kho dùng chung'}">
+                                            <i th:class="${q.shared ? 'bi bi-share-fill' : 'bi bi-share'}"></i>
+                                        </button>
+                                    </form>
+
+                                    <form th:action="@{/teacher/questions/{id}/clone(id=${q.id})}" method="post" class="d-inline m-0">
+                                        <button type="submit"
+                                                class="btn btn-outline-secondary btn-icon"
+                                                data-bs-toggle="tooltip"
+                                                title="Nhân bản câu hỏi">
+                                            <i class="bi bi-copy"></i>
+                                        </button>
+                                    </form>
+
+                                    <button th:if="${q.canDelete}" type="button"
+                                            class="btn btn-outline-danger btn-icon"
+                                            data-bs-toggle="tooltip"
+                                            th:data-question-id="${q.id}"
+                                            th:data-question-content="${q.content}"
+                                            onclick="openDeleteModal(this)"
+                                            title="Xóa câu hỏi">
+                                        <i class="bi bi-trash"></i>
+                                    </button>
+                                    <button th:if="${!q.canDelete}" type="button"
+                                            class="btn btn-outline-secondary btn-icon"
+                                            data-bs-toggle="tooltip"
+                                            disabled
+                                            title="Không thể xóa vì câu hỏi đang được dùng trong đề thi">
+                                        <i class="bi bi-shield-lock"></i>
+                                    </button>
+                                </th:block>
+
+                                <button th:if="${!q.owner && q.canClone}" type="button"
+                                        class="btn btn-outline-primary btn-sm"
                                         th:data-question-id="${q.id}"
                                         th:data-question-content="${q.content}"
-                                        onclick="openDeleteModal(this)"
-                                        title="Xóa câu hỏi">
-                                    <i class="bi bi-trash"></i>
-                                </button>
-                                <button th:if="${!q.canDelete}" type="button"
-                                        class="btn btn-outline-secondary btn-icon"
-                                        data-bs-toggle="tooltip"
-                                        disabled
-                                        title="Không thể xóa vì câu hỏi đang được dùng trong đề thi">
-                                    <i class="bi bi-shield-lock"></i>
+                                        onclick="openCloneToBankModal(this)"
+                                        title="Nhân bản về môn học của tôi">
+                                    <i class="bi bi-copy me-1"></i> Về kho tôi
                                 </button>
                             </div>
                         </td>
@@ -330,7 +408,7 @@
                 <ul class="pagination pagination-sm justify-content-center mb-0">
                     <li class="page-item" th:classappend="${questionsPage.first} ? 'disabled'">
                         <a class="page-link"
-                           th:href="@{/teacher/questions(page=${questionsPage.number - 1}, size=${filter.size}, subjectId=${filter.subjectId}, chapterId=${filter.chapterId}, questionType=${filter.questionType}, difficultyLevel=${filter.difficultyLevel}, keyword=${filter.keyword}, isActive=${filter.isActive})}">
+                           th:href="@{/teacher/questions(page=${questionsPage.number - 1}, size=${filter.size}, bankScope=${filter.bankScope}, subjectId=${filter.subjectId}, chapterId=${filter.chapterId}, questionType=${filter.questionType}, difficultyLevel=${filter.difficultyLevel}, keyword=${filter.keyword}, isActive=${filter.isActive}, isAiGenerated=${filter.isAiGenerated}, isShared=${filter.isShared})}">
                             <i class="bi bi-chevron-left"></i>
                         </a>
                     </li>
@@ -338,17 +416,70 @@
                         th:each="i : ${#numbers.sequence(0, questionsPage.totalPages - 1)}"
                         th:classappend="${i == questionsPage.number} ? 'active'">
                         <a class="page-link"
-                           th:href="@{/teacher/questions(page=${i}, size=${filter.size}, subjectId=${filter.subjectId}, chapterId=${filter.chapterId}, questionType=${filter.questionType}, difficultyLevel=${filter.difficultyLevel}, keyword=${filter.keyword}, isActive=${filter.isActive})}"
+                           th:href="@{/teacher/questions(page=${i}, size=${filter.size}, bankScope=${filter.bankScope}, subjectId=${filter.subjectId}, chapterId=${filter.chapterId}, questionType=${filter.questionType}, difficultyLevel=${filter.difficultyLevel}, keyword=${filter.keyword}, isActive=${filter.isActive}, isAiGenerated=${filter.isAiGenerated}, isShared=${filter.isShared})}"
                            th:text="${i + 1}">1</a>
                     </li>
                     <li class="page-item" th:classappend="${questionsPage.last} ? 'disabled'">
                         <a class="page-link"
-                           th:href="@{/teacher/questions(page=${questionsPage.number + 1}, size=${filter.size}, subjectId=${filter.subjectId}, chapterId=${filter.chapterId}, questionType=${filter.questionType}, difficultyLevel=${filter.difficultyLevel}, keyword=${filter.keyword}, isActive=${filter.isActive})}">
+                           th:href="@{/teacher/questions(page=${questionsPage.number + 1}, size=${filter.size}, bankScope=${filter.bankScope}, subjectId=${filter.subjectId}, chapterId=${filter.chapterId}, questionType=${filter.questionType}, difficultyLevel=${filter.difficultyLevel}, keyword=${filter.keyword}, isActive=${filter.isActive}, isAiGenerated=${filter.isAiGenerated}, isShared=${filter.isShared})}">
                             <i class="bi bi-chevron-right"></i>
                         </a>
                     </li>
                 </ul>
             </nav>
+        </div>
+    </div>
+
+    <!-- Clone To My Bank Modal -->
+    <div class="modal fade" id="cloneToBankModal" tabindex="-1" aria-labelledby="cloneToBankModalLabel" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content border-0 shadow">
+                <form id="cloneToBankForm" method="post" action="" class="m-0">
+                    <input type="hidden" th:if="${_csrf != null}" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/>
+                    <div class="modal-header border-bottom">
+                        <h6 class="modal-title fw-bold text-primary" id="cloneToBankModalLabel">
+                            <i class="bi bi-copy me-2"></i>Nhân bản câu hỏi về môn học của tôi
+                        </h6>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                    </div>
+                    <div class="modal-body py-3">
+                        <div class="p-2 bg-light rounded border text-muted small fst-italic mb-3" id="cloneModalContent"></div>
+
+                        <div th:if="${#lists.isEmpty(subjects)}" class="alert alert-warning small mb-0">
+                            Bạn chưa có môn học nào. Vui lòng tạo môn học và chương mục trước khi nhân bản câu hỏi.
+                        </div>
+
+                        <div th:if="${!#lists.isEmpty(subjects)}">
+                            <div class="mb-3">
+                                <label for="cloneTargetSubject" class="form-label small fw-semibold">
+                                    Môn học đích <span class="text-danger">*</span>
+                                </label>
+                                <select class="form-select form-select-sm" name="targetSubjectId" id="cloneTargetSubject" required>
+                                    <option value="">-- Chọn môn học của bạn --</option>
+                                    <option th:each="sub : ${subjects}"
+                                            th:value="${sub.id}"
+                                            th:text="${sub.subjectCode + ' - ' + sub.subjectName}">
+                                    </option>
+                                </select>
+                            </div>
+                            <div class="mb-1">
+                                <label for="cloneTargetChapter" class="form-label small fw-semibold">
+                                    Chương mục đích <span class="text-danger">*</span>
+                                </label>
+                                <select class="form-select form-select-sm" name="targetChapterId" id="cloneTargetChapter" required>
+                                    <option value="">-- Chọn môn học trước --</option>
+                                </select>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="modal-footer border-top bg-light">
+                        <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Hủy bỏ</button>
+                        <button type="submit" class="btn btn-primary btn-sm" th:if="${!#lists.isEmpty(subjects)}">
+                            <i class="bi bi-check2 me-1"></i> Nhân bản về kho của tôi
+                        </button>
+                    </div>
+                </form>
+            </div>
         </div>
     </div>
 
@@ -388,7 +519,7 @@
         const subjectSelect = document.getElementById('filterSubjectSelect');
         const chapterSelect = document.getElementById('filterChapterSelect');
 
-        if (subjectSelect) {
+        if (subjectSelect && chapterSelect) {
             subjectSelect.addEventListener('change', function () {
                 const subjectId = this.value;
                 chapterSelect.innerHTML = '<option value="">Tất cả chương</option>';
@@ -415,6 +546,48 @@
             document.getElementById('deleteForm').action = `/teacher/questions/${questionId}/delete`;
             document.getElementById('deleteModalContent').textContent = content || `Câu hỏi ID #${questionId}`;
             bootstrap.Modal.getOrCreateInstance(document.getElementById('deleteModal')).show();
+        }
+
+        const cloneTargetSubject = document.getElementById('cloneTargetSubject');
+        const cloneTargetChapter = document.getElementById('cloneTargetChapter');
+        if (cloneTargetSubject && cloneTargetChapter) {
+            cloneTargetSubject.addEventListener('change', function () {
+                const subjectId = this.value;
+                cloneTargetChapter.innerHTML = '<option value="">-- Đang tải chương... --</option>';
+                if (!subjectId) {
+                    cloneTargetChapter.innerHTML = '<option value="">-- Chọn môn học trước --</option>';
+                    return;
+                }
+                fetch(`/teacher/api/chapters?subjectId=${subjectId}`)
+                    .then(response => response.json())
+                    .then(data => {
+                        cloneTargetChapter.innerHTML = '<option value="">-- Chọn chương mục đích --</option>';
+                        if (!data || data.length === 0) {
+                            cloneTargetChapter.innerHTML = '<option value="">-- Môn học chưa có chương nào --</option>';
+                        } else {
+                            data.forEach(ch => {
+                                const opt = document.createElement('option');
+                                opt.value = ch.id;
+                                opt.textContent = `Chương ${ch.chapterNumber}: ${ch.chapterTitle}`;
+                                cloneTargetChapter.appendChild(opt);
+                            });
+                        }
+                    })
+                    .catch(err => {
+                        console.error('Lỗi tải chương cho modal nhân bản:', err);
+                        cloneTargetChapter.innerHTML = '<option value="">-- Lỗi tải chương --</option>';
+                    });
+            });
+        }
+
+        function openCloneToBankModal(button) {
+            const questionId = button.getAttribute('data-question-id');
+            const content = button.getAttribute('data-question-content');
+            document.getElementById('cloneToBankForm').action = `/teacher/questions/${questionId}/clone-to-bank`;
+            document.getElementById('cloneModalContent').textContent = content || `Câu hỏi ID #${questionId}`;
+            if (cloneTargetSubject) cloneTargetSubject.value = '';
+            if (cloneTargetChapter) cloneTargetChapter.innerHTML = '<option value="">-- Chọn môn học trước --</option>';
+            bootstrap.Modal.getOrCreateInstance(document.getElementById('cloneToBankModal')).show();
         }
     </script>
 </th:block>

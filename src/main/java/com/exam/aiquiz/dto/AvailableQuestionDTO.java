@@ -18,4 +18,9 @@ public class AvailableQuestionDTO {
     private Long chapterId;
     private String chapterTitle;
     private boolean inExam;
+    private boolean shared;
+    private String ownerName;
+    private String subjectCode;
+    private String subjectName;
+    private boolean ownedByCurrentTeacher;
 }

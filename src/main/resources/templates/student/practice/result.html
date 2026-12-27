@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{fragments/layout :: shell('Kết quả tự luyện tập', 'student-practice', 'Kết quả tự luyện tập', ~{::#pageContent}, ~{::#pageHead}, null)}">
+<head>
+    <th:block id="pageHead">
+        <style>
+            .option-box {
+                border: 1px solid var(--border-color);
+                border-radius: var(--control-radius);
+                padding: 12px 16px;
+                margin-bottom: 8px;
+                background-color: #FFFFFF;
+            }
+            .option-correct-chosen { background-color: #ECFDF5; border-color: #166534; color: #14532D; }
+            .option-wrong-chosen { background-color: #FEF2F2; border-color: #991B1B; color: #7F1D1D; }
+            .option-correct-unchosen { background-color: #F5F2EB; border-color: #166534; border-style: dashed; color: #166534; }
+            .score-ledger-box {
+                width: 112px; height: 112px;
+                border-radius: var(--card-radius);
+                display: flex; flex-direction: column;
+                align-items: center; justify-content: center;
+                margin: 0 auto;
+                border: 2px solid;
+            }
+            .score-ledger-pass { background-color: #ECFDF5; border-color: #166534; color: #166534; }
+            .score-ledger-fail { background-color: #FEF2F2; border-color: #991B1B; color: #991B1B; }
+            .meta-cell {
+                padding: 12px 14px;
+                background-color: var(--bg-app);
+                border: 1px solid var(--border-color);
+                border-radius: var(--control-radius);
+            }
+        </style>
+    </th:block>
+</head>
+<body>
+<div id="pageContent">
+    <nav aria-label="breadcrumb" class="mb-2">
+        <ol class="breadcrumb small mb-0">
+            <li class="breadcrumb-item"><a th:href="@{/student/dashboard}">Tổng quan</a></li>
+            <li class="breadcrumb-item"><a th:href="@{/student/practice}">Tự luyện tập</a></li>
+            <li class="breadcrumb-item active" aria-current="page">Kết quả</li>
+        </ol>
+    </nav>
+
+    <header class="editorial-page-head d-flex flex-wrap justify-content-between align-items-end gap-3">
+        <div>
+            <div class="editorial-kicker" th:text="${result.subjectCode + ' · ' + result.subjectName}">CS201</div>
+            <h1 class="editorial-page-title">Kết quả Tự luyện tập</h1>
+            <p class="text-muted small mb-0">Xem lại đáp án đúng, phương án bạn đã chọn và lời giải thích chi tiết.</p>
+        </div>
+        <div class="d-flex flex-wrap gap-2">
+            <a th:href="@{/student/practice(subjectId=${result.subjectId})}" class="btn btn-vermilion btn-sm px-3">
+                <i class="bi bi-arrow-repeat" aria-hidden="true"></i>
+                <span>Tạo đề luyện tập mới</span>
+            </a>
+            <a th:href="@{/student/practice}" class="btn btn-outline-ink btn-sm px-3">
+                <i class="bi bi-arrow-left" aria-hidden="true"></i>
+                <span>Danh sách luyện tập</span>
+            </a>
+        </div>
+    </header>
+
+    <div th:if="${successMessage}" class="alert alert-success alert-dismissible fade show mb-4" role="alert">
+        <i class="bi bi-check-circle-fill me-2" aria-hidden="true"></i>
+        <span th:text="${successMessage}"></span>
+        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Đóng"></button>
+    </div>
+
+    <!-- Result Overview Card -->
+    <section class="card mb-4 overflow-hidden">
+        <div class="card-header card-header-oep d-flex flex-wrap justify-content-between align-items-center gap-2">
+            <h2 class="h6 fw-bold mb-0" th:text="${result.title}">Tự luyện</h2>
+            <span class="badge bg-success-subtle text-success border border-success-subtle px-2 py-1">
+                <i class="bi bi-check-circle me-1" aria-hidden="true"></i>Đã hoàn thành
+            </span>
+        </div>
+
+        <div class="card-body p-4">
+            <div class="row align-items-center g-4">
+                <div class="col-md-4 text-center border-end">
+                    <div class="score-ledger-box mb-3"
+                         th:classappend="${result.score >= 5.0} ? 'score-ledger-pass' : 'score-ledger-fail'">
+                        <span class="fs-2 fw-bold lh-1 font-mono-num" th:text="${result.score}">8.0</span>
+                        <small class="font-mono-num mt-1 opacity-75">/ 10.0</small>
+                    </div>
+                    <p class="text-muted small mb-0">Điểm luyện tập tự do (không tính vào điểm thi chính thức)</p>
+                </div>
+
+                <div class="col-md-8">
+                    <div class="row g-3">
+                        <div class="col-sm-6">
+                            <div class="meta-cell">
+                                <div class="text-muted small mb-1">Số câu trả lời đúng</div>
+                                <h3 class="h5 fw-bold mb-0 font-mono-num">
+                                    <span style="color: #166534;" th:text="${result.correctCount}">8</span> /
+                                    <span th:text="${result.totalQuestions}">10</span> câu
+                                </h3>
+                            </div>
+                        </div>
+                        <div class="col-sm-6">
+                            <div class="meta-cell">
+                                <div class="text-muted small mb-1">Thời gian luyện tập</div>
+                                <h3 class="h5 fw-bold mb-0 font-mono-num">
+                                    <span th:text="${result.durationSpentSeconds / 60}">5</span> phút
+                                    <span th:text="${result.durationSpentSeconds % 60}">20</span> giây
+                                </h3>
+                            </div>
+                        </div>
+                        <div class="col-sm-6">
+                            <div class="meta-cell">
+                                <div class="text-muted small mb-1">Bắt đầu</div>
+                                <span class="fw-medium small font-mono-num"
+                                      th:text="${result.startedAt != null ? #temporals.format(result.startedAt, 'dd/MM/yyyy HH:mm:ss') : '—'}">—</span>
+                            </div>
+                        </div>
+                        <div class="col-sm-6">
+                            <div class="meta-cell">
+                                <div class="text-muted small mb-1">Hoàn thành</div>
+                                <span class="fw-medium small font-mono-num"
+                                      th:text="${result.completedAt != null ? #temporals.format(result.completedAt, 'dd/MM/yyyy HH:mm:ss') : '—'}">—</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <h2 class="h6 fw-bold mb-3">Xem lại chi tiết từng câu hỏi</h2>
+
+    <div class="vstack gap-3 mb-4">
+        <article th:each="q : ${result.questions}" class="card">
+            <div class="card-header py-3 px-4 d-flex flex-wrap justify-content-between align-items-center gap-2">
+                <div class="d-flex align-items-center gap-2">
+                    <span class="badge bg-secondary font-mono-num" th:text="'Câu ' + ${q.questionOrder}">Câu 1</span>
+                    <span th:if="${q.questionType.name() == 'SINGLE_CHOICE'}" class="badge bg-light text-primary border">1 đáp án</span>
+                    <span th:if="${q.questionType.name() == 'MULTIPLE_CHOICE'}" class="badge bg-light text-dark border">Nhiều đáp án</span>
+                    <span th:if="${q.questionType.name() == 'TRUE_FALSE'}" class="badge bg-light text-info border">Đúng / Sai</span>
+                </div>
+                <div>
+                    <span th:if="${q.isCorrect}" class="badge bg-success-subtle text-success border border-success-subtle">
+                        <i class="bi bi-check-lg me-1" aria-hidden="true"></i>Chính xác
+                    </span>
+                    <span th:unless="${q.isCorrect}" class="badge bg-danger-subtle text-danger border border-danger-subtle">
+                        <i class="bi bi-x-lg me-1" aria-hidden="true"></i>Chưa đúng
+                    </span>
+                </div>
+            </div>
+
+            <div class="card-body p-4">
+                <h3 class="h6 fw-semibold mb-3 lh-base" th:text="${q.content}">Nội dung câu hỏi?</h3>
+
+                <div class="vstack gap-2 mb-3">
+                    <div th:each="opt : ${q.options}"
+                         class="option-box d-flex justify-content-between align-items-center gap-2"
+                         th:classappend="${opt.selectedByStudent && opt.isCorrectOption} ? 'option-correct-chosen' : (${opt.selectedByStudent && !opt.isCorrectOption} ? 'option-wrong-chosen' : (${!opt.selectedByStudent && opt.isCorrectOption} ? 'option-correct-unchosen' : ''))">
+                        <div class="d-flex align-items-center gap-2">
+                            <span class="fw-bold font-mono-num" th:text="${opt.optionLabel + '.'}">A.</span>
+                            <span th:text="${opt.optionContent}">Nội dung phương án</span>
+                        </div>
+                        <div class="flex-shrink-0">
+                            <span th:if="${opt.selectedByStudent && opt.isCorrectOption}" class="badge bg-success">Bạn chọn &bull; Đúng</span>
+                            <span th:if="${opt.selectedByStudent && !opt.isCorrectOption}" class="badge bg-danger">Bạn chọn &bull; Sai</span>
+                            <span th:if="${!opt.selectedByStudent && opt.isCorrectOption}" class="badge bg-success-subtle text-success border border-success">Đáp án đúng</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div th:if="${q.explanation != null && !#strings.isEmpty(q.explanation)}"
+                     class="p-2 px-3 bg-light border small text-muted" style="border-radius: var(--control-radius);">
+                    <i class="bi bi-lightbulb me-1" style="color: #92400E;" aria-hidden="true"></i>
+                    <strong class="text-dark">Lời giải thích:</strong>
+                    <span th:text="${q.explanation}"></span>
+                </div>
+            </div>
+        </article>
+    </div>
+</div>
+</body>
+</html>

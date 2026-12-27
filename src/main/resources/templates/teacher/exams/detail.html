@@ -63,12 +63,25 @@
                         <div><i class="bi bi-clock me-1 text-primary"></i> Thời lượng: <strong class="text-dark" th:text="${exam.durationMinutes + ' phút'}">45 phút</strong></div>
                         <div><i class="bi bi-patch-question me-1 text-primary"></i> Tổng số câu: <strong class="text-dark" th:text="${exam.totalQuestions + ' câu'}">0 câu</strong></div>
                         <div><i class="bi bi-award me-1 text-primary"></i> Điểm đạt: <strong class="text-dark" th:text="${exam.passScore + '/10'}">5.0/10</strong></div>
-                        <div><i class="bi bi-shuffle me-1 text-primary"></i> Xáo trộn: <strong class="text-dark" th:text="${exam.shuffleQuestions ? 'Bật' : 'Tắt'}">Bật</strong></div>
+                        <div><i class="bi bi-shuffle me-1 text-primary"></i> Đảo câu hỏi: <strong class="text-dark" th:text="${exam.shuffleQuestions ? 'Bật' : 'Tắt'}">Bật</strong></div>
+                        <div><i class="bi bi-arrow-left-right me-1 text-primary"></i> Đảo đáp án: <strong class="text-dark" th:text="${exam.shuffleOptions ? 'Bật' : 'Tắt'}">Bật</strong></div>
+                        <div th:if="${exam.variantCount > 0}">
+                            <i class="bi bi-layers me-1 text-primary"></i> Mã đề độc lập:
+                            <strong class="text-dark">
+                                <span th:text="${exam.variantCount + ' mã ('}">3 mã (</span><span th:each="vc, st : ${exam.variantCodes}" th:text="${(st.first ? '' : ', ') + vc}">101</span>)
+                            </strong>
+                        </div>
                         <div><i class="bi bi-people me-1 text-primary"></i> Lượt nộp bài: <strong class="text-dark" th:text="${exam.attemptCount}">0</strong></div>
                     </div>
                 </div>
 
                 <div class="d-flex flex-wrap gap-2">
+                    <a th:if="${exam.status.name() == 'PUBLISHED' || exam.status.name() == 'CLOSED'}"
+                       th:href="@{'/teacher/exams/' + ${exam.id} + '/monitor'}"
+                       class="btn btn-outline-ink btn-sm fw-medium">
+                        <i class="bi bi-broadcast me-1"></i> Giám sát phòng thi
+                    </a>
+
                     <a th:if="${exam.status.name() == 'PUBLISHED' || exam.status.name() == 'CLOSED'}"
                        th:href="@{'/teacher/exams/' + ${exam.id} + '/results'}"
                        class="btn btn-primary btn-sm fw-medium">
@@ -115,7 +128,13 @@
             <ul class="nav nav-pills card-header-pills" id="examTabs" role="tablist">
                 <li class="nav-item" role="presentation">
                     <button class="nav-link active fw-medium btn-sm" id="tab-questions-btn" data-bs-toggle="pill" data-bs-target="#tab-questions" type="button" role="tab">
-                        <i class="bi bi-list-ol me-1"></i> Danh sách câu hỏi (<span id="totalQuestionsCount" th:text="${exam.totalQuestions}">0</span>)
+                        <i class="bi bi-list-ol me-1"></i>
+                        <span th:if="${exam.variantCount > 0}">
+                            Danh sách mã đề (<span th:text="${exam.variantCount}">2</span> mã &bull; <span id="totalQuestionsCount" th:text="${exam.totalQuestions}">0</span> câu/mã)
+                        </span>
+                        <span th:unless="${exam.variantCount > 0}">
+                            Danh sách câu hỏi (<span id="totalQuestionsCount" th:text="${exam.totalQuestions}">0</span>)
+                        </span>
                     </button>
                 </li>
                 <li th:if="${exam.canEdit}" class="nav-item" role="presentation">
@@ -125,7 +144,7 @@
                 </li>
             </ul>
 
-            <div th:if="${exam.canEdit}">
+            <div th:if="${exam.canEdit and exam.variantCount == 0}">
                 <button type="button" class="btn btn-outline-primary btn-sm" onclick="openManualPickerModal()">
                     <i class="bi bi-plus-circle me-1"></i> Chọn câu hỏi thủ công
                 </button>
@@ -136,7 +155,60 @@
             <div class="tab-content" id="examTabsContent">
                 <!-- TAB 1 -->
                 <div class="tab-pane fade show active" id="tab-questions" role="tabpanel">
-                    <div th:if="${exam.questions.empty}" class="text-center py-5 text-muted">
+                    <div th:if="${exam.variantCount > 0}">
+                        <div class="alert alert-light border small d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+                            <span>
+                                <i class="bi bi-layers text-primary me-1"></i>
+                                Đề thi đang cấu hình <strong th:text="${exam.variantCount}">2</strong> mã đề độc lập. Sinh viên vào thi sẽ được phân bổ đều vào các mã đề này.
+                            </span>
+                            <span class="text-muted" th:if="${exam.canEdit}">Chuyển sang tab Ma trận để sinh lại số lượng mã đề khác.</span>
+                        </div>
+
+                        <ul class="nav nav-tabs mb-3" id="variantPreviewTabs" role="tablist">
+                            <li class="nav-item" role="presentation" th:each="v, vStat : ${exam.variants}">
+                                <button class="nav-link small fw-semibold"
+                                        th:classappend="${vStat.first} ? 'active'"
+                                        th:id="'variant-tab-' + ${v.variantCode}"
+                                        data-bs-toggle="tab"
+                                        th:attr="data-bs-target='#variant-pane-' + ${v.variantCode}"
+                                        type="button" role="tab">
+                                    <i class="bi bi-file-earmark-text me-1"></i>
+                                    <span th:text="'Mã đề ' + ${v.variantCode}">Mã đề 101</span>
+                                    <span class="badge bg-secondary-subtle text-secondary ms-1" th:text="${v.totalQuestions + ' câu'}">10 câu</span>
+                                </button>
+                            </li>
+                        </ul>
+
+                        <div class="tab-content" id="variantPreviewTabsContent">
+                            <div th:each="v, vStat : ${exam.variants}"
+                                 class="tab-pane fade"
+                                 th:classappend="${vStat.first} ? 'show active'"
+                                 th:id="'variant-pane-' + ${v.variantCode}"
+                                 role="tabpanel">
+                                <div class="d-flex flex-column gap-3">
+                                    <div th:each="q : ${v.questions}" class="card question-card p-3">
+                                        <div class="d-flex justify-content-between align-items-start mb-2">
+                                            <div class="d-flex flex-wrap gap-1 align-items-center">
+                                                <span class="badge bg-dark font-mono-num" th:text="'Mã ' + ${v.variantCode}">Mã 101</span>
+                                                <span class="badge bg-primary" th:text="'Câu ' + ${q.questionOrder}">Câu 1</span>
+                                                <span class="badge bg-light text-dark border" th:text="${q.chapterTitle}">Chương 1</span>
+                                                <span th:if="${q.difficultyLevel.name() == 'EASY'}" class="badge bg-success-subtle text-success border border-success-subtle">Dễ</span>
+                                                <span th:if="${q.difficultyLevel.name() == 'MEDIUM'}" class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle">Trung bình</span>
+                                                <span th:if="${q.difficultyLevel.name() == 'HARD'}" class="badge bg-danger-subtle text-danger border border-danger-subtle">Khó</span>
+                                                <span class="badge bg-light text-muted border" th:text="${q.points + ' điểm'}">1.0 điểm</span>
+                                            </div>
+                                        </div>
+                                        <div class="fw-medium text-dark mb-2" th:text="${q.content}">Nội dung câu hỏi?</div>
+                                        <div th:if="${!q.options.empty}" class="small text-muted bg-light p-2 rounded-2">
+                                            <div th:each="opt : ${q.options}" th:text="${opt}" class="mb-1">A. Lựa chọn</div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div th:if="${exam.variantCount == 0 and exam.questions.empty}" class="text-center py-5 text-muted">
                         <i class="bi bi-journal-x fs-2 d-block mb-2"></i>
                         Đề thi này hiện chưa có câu hỏi nào.
                         <div th:if="${exam.canEdit}" class="mt-3">
@@ -149,7 +221,7 @@
                         </div>
                     </div>
 
-                    <div th:unless="${exam.questions.empty}" class="d-flex flex-column gap-3" id="questionsContainer">
+                    <div th:if="${exam.variantCount == 0 and !exam.questions.empty}" class="d-flex flex-column gap-3" id="questionsContainer">
                         <div th:each="q, stat : ${exam.questions}" class="card question-card p-3" th:id="'qCard_' + ${q.questionId}">
                             <div class="d-flex justify-content-between align-items-start mb-2">
                                 <div class="d-flex flex-wrap gap-1 align-items-center">
@@ -184,6 +256,19 @@
                             </p>
 
                             <form id="matrixForm">
+                                <div class="p-3 bg-light border rounded-2 mb-3">
+                                    <label for="variantCountInput" class="form-label small fw-semibold mb-1">
+                                        Số lượng mã đề cần sinh (1–10)
+                                    </label>
+                                    <div class="d-flex flex-wrap align-items-center gap-2">
+                                        <input type="number" id="variantCountInput" class="form-control form-control-sm"
+                                               style="max-width: 110px;" min="1" max="10"
+                                               th:value="${exam.variantCount > 0 ? exam.variantCount : 1}">
+                                        <span class="text-muted small">
+                                            Nhập <strong>1</strong> để tạo 1 đề chuẩn; nhập <strong>2–10</strong> để tạo nhiều mã đề độc lập (101, 102, ...).
+                                        </span>
+                                    </div>
+                                </div>
                                 <div id="matrixRulesContainer"></div>
                                 <div class="d-flex justify-content-between align-items-center mt-3">
                                     <button type="button" class="btn btn-outline-secondary btn-sm" onclick="addMatrixRow()">
@@ -391,9 +476,11 @@
                     <input class="form-check-input mt-1 modal-q-check" type="checkbox" value="${q.id}"
                            ${q.inExam ? 'disabled checked' : ''} onchange="updateModalSelectedCount()">
                     <div class="flex-grow-1 small">
-                        <div class="d-flex align-items-center gap-1 mb-1">
+                        <div class="d-flex flex-wrap align-items-center gap-1 mb-1">
                             <span class="badge bg-light text-dark border">${escapeHtml(q.chapterTitle || 'Chương')}</span>
                             ${diffBadge}
+                            ${q.shared ? '<span class="badge bg-primary-subtle text-primary border border-primary-subtle">Dùng chung</span>' : ''}
+                            ${!q.ownedByCurrentTeacher && q.ownerName ? '<span class="badge bg-light text-muted border">' + escapeHtml(q.subjectCode || '') + ' &bull; ' + escapeHtml(q.ownerName) + '</span>' : ''}
                             ${q.inExam ? '<span class="badge bg-secondary-subtle text-muted">Đã có trong đề</span>' : ''}
                         </div>
                         <div class="fw-medium text-dark">${escapeHtml(q.content)}</div>
@@ -495,7 +582,17 @@
                 return;
             }
 
-            if (!confirm("Bốc câu hỏi theo ma trận sẽ THAY THẾ toàn bộ câu hỏi hiện có trong đề thi này. Bạn có chắc chắn muốn tiếp tục?")) {
+            const variantCountEl = document.getElementById('variantCountInput');
+            const variantCount = variantCountEl ? parseInt(variantCountEl.value, 10) : 1;
+            if (!variantCount || variantCount < 1 || variantCount > 10) {
+                showJsAlert("Số lượng mã đề cần sinh phải nằm trong khoảng từ 1 đến 10!");
+                return;
+            }
+
+            const confirmMsg = variantCount > 1
+                ? `Hệ thống sẽ sinh ${variantCount} mã đề độc lập theo ma trận và THAY THẾ toàn bộ câu hỏi/mã đề hiện có. Bạn có chắc chắn muốn tiếp tục?`
+                : "Bốc câu hỏi theo ma trận sẽ THAY THẾ toàn bộ câu hỏi hiện có trong đề thi này. Bạn có chắc chắn muốn tiếp tục?";
+            if (!confirm(confirmMsg)) {
                 return;
             }
 
@@ -525,10 +622,10 @@
                 const headers = { 'Content-Type': 'application/json' };
                 if (csrfToken && csrfHeader) headers[csrfHeader] = csrfToken;
 
-                const response = await fetch(`/api/teacher/exams/${examId}/matrix-generate`, {
+                const response = await fetch(`/api/teacher/exams/${examId}/variants-generate`, {
                     method: 'POST',
                     headers: headers,
-                    body: JSON.stringify({ examId: examId, rules: rules })
+                    body: JSON.stringify({ examId: examId, variantCount: variantCount, rules: rules })
                 });
 
                 const res = await response.json();

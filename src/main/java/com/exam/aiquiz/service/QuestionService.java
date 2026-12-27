@@ -1,7 +1,10 @@
 package com.exam.aiquiz.service;
 
 import com.exam.aiquiz.dto.*;
+import com.exam.aiquiz.entity.Subject;
 import org.springframework.data.domain.Page;
+
+import java.util.List;
 
 public interface QuestionService {
 
@@ -9,6 +12,11 @@ public interface QuestionService {
      * Tìm kiếm, lọc và phân trang danh sách câu hỏi của giảng viên
      */
     Page<QuestionResponseDTO> searchQuestions(QuestionFilterDTO filter, Long teacherId);
+
+    /**
+     * Tìm kiếm, lọc và phân trang danh sách câu hỏi trong kho dùng chung
+     */
+    Page<QuestionResponseDTO> searchSharedQuestions(QuestionFilterDTO filter, Long teacherId);
 
     /**
      * Lấy thông tin chi tiết của một câu hỏi (bao gồm các phương án và trạng thái sử dụng trong đề thi)
@@ -41,9 +49,25 @@ public interface QuestionService {
     boolean toggleQuestionStatus(Long questionId, Long teacherId);
 
     /**
+     * Bật / tắt trạng thái chia sẻ vào kho dùng chung (chỉ chủ sở hữu)
+     */
+    boolean toggleQuestionShare(Long questionId, Long teacherId);
+
+    /**
      * Nhân bản (Clone) câu hỏi thành một bản mới để cập nhật cho các đề thi tương lai
      */
     QuestionDetailResponseDTO cloneQuestion(Long questionId, Long teacherId);
+
+    /**
+     * Nhân bản câu hỏi (của bản thân hoặc câu hỏi dùng chung đang hoạt động của giảng viên khác)
+     * về môn học và chương mục đích thuộc sở hữu của giảng viên hiện tại
+     */
+    QuestionDetailResponseDTO cloneToSubjectChapter(Long questionId, Long targetSubjectId, Long targetChapterId, Long teacherId);
+
+    /**
+     * Lấy danh sách môn học có câu hỏi đang chia sẻ công khai trong kho dùng chung
+     */
+    List<Subject> getSharedQuestionSubjects();
 
     /**
      * Đếm tổng số câu hỏi thuộc sở hữu của giảng viên

@@ -25,6 +25,7 @@ public class ExamDetailResponseDTO {
     private LocalDateTime endTime;
     private Integer totalQuestions;
     private boolean shuffleQuestions;
+    private boolean shuffleOptions;
     private Double passScore;
     private ExamStatus status;
     private String createdByName;
@@ -36,6 +37,14 @@ public class ExamDetailResponseDTO {
     private boolean canPublish;
     private boolean canClose;
     private boolean canDelete;
+
+    private int variantCount;
+
+    @Builder.Default
+    private List<String> variantCodes = new ArrayList<>();
+
+    @Builder.Default
+    private List<ExamVariantSummaryDTO> variants = new ArrayList<>();
 
     @Builder.Default
     private List<ExamQuestionDetailDTO> questions = new ArrayList<>();
